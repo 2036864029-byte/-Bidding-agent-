@@ -100,20 +100,23 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
 
       - name: 输出部署指引
+        # ⚠️ 2026-11-28 改造：这里原本打印的是「切到服务器同步代码 + 重建容器」的老步骤，
+        # 已随 deploy job 重构改成「自动部署关闭时的手工兜底」。
+        # 部署逻辑现在是 deploy/deploy.sh 一个文件，workflow 只负责上传 + 语法检查 + 执行。
         run: |
           cat <<EOF
           ## 产物
           \`${SWR_IMAGE}:${{ steps.meta.outputs.sha_short }}\`  （commit ${{ github.sha }}）
 
-          ## 服务器上执行
+          ## 自动部署未开启时（vars.CD_DEPLOY_ENABLED != true）的手工兜底
           \`\`\`bash
-          cd /root/ztb_demo
-          git fetch --depth 1 && git reset --hard ${{ github.sha }}
+          docker login -u <SWR_USERNAME> -p <SWR_PASSWORD> ${SWR_REGISTRY}
           docker pull ${SWR_IMAGE}:${{ steps.meta.outputs.sha_short }}
           docker tag  ${SWR_IMAGE}:${{ steps.meta.outputs.sha_short }} ztb-api:latest
-          docker compose -f deploy/api/docker-compose.yml -f deploy/api/docker-compose.prod.yml \\
-            up -d --no-build --force-recreate api feishu
-          curl -fsS http://127.0.0.1:8000/health
+          docker compose -f /root/ztb_demo/deploy/api/docker-compose.yml \\
+                         -f /root/ztb_demo/deploy/api/docker-compose.prod.yml \\
+                         up -d --no-build --force-recreate --wait api feishu
+          docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' ztb-api
           \`\`\`
           EOF
 
@@ -129,46 +132,45 @@ jobs:
     #    判「Invalid workflow file: Unrecognized named-value: 'env'」（2026-11-28 踩到）。
     #    改为在 step 内用 shell 变量拼，workflow 级 env 会作为环境变量注入 step。
     steps:
-      - name: 准备 SSH
+      # ── 三步部署：上传 → 语法检查 → 执行 ──────────────────────────────
+      # 远端逻辑全部在 deploy/deploy.sh 里，本 workflow **不再内联任何远端脚本**
+      # （此前把 20 多行 bash 直接嵌在 YAML 的 heredoc 里，引号/缩进/CRLF 任一处出错
+      #   都极难定位，2026-11-28 实际踩到过两次）。
+      - name: 1/3 上传脚本与 compose 文件
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
-          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+          timeout 20 ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           chmod 600 ~/.ssh/known_hosts
+          scp -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 deploy/deploy.sh "$DEPLOY_USER@$DEPLOY_HOST:/tmp/ztb-deploy.sh"
+          scp -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 deploy/api/docker-compose.yml "$DEPLOY_USER@$DEPLOY_HOST:/root/ztb_demo/deploy/api/docker-compose.yml"
+          scp -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 deploy/api/docker-compose.prod.yml "$DEPLOY_USER@$DEPLOY_HOST:/root/ztb_demo/deploy/api/docker-compose.prod.yml"
 
-      # 只做「拉镜像 + 重建容器 + 健康检查」三件事；
-      # 容器重建用 --force-recreate：restart / 普通 up -d 都不会重读环境变量
-      - name: 部署到服务器
+      # 先验语法再执行：语法错误不会碰到线上任何东西
+      - name: 2/3 远端语法检查
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         run: |
-          IMAGE_REF="${SWR_IMAGE}:${{ needs.build-and-push.outputs.sha_short }}"
-          echo "目标镜像: $IMAGE_REF"
-          ssh -i ~/.ssh/deploy_key "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-            "SWR_REGISTRY='${{ env.SWR_REGISTRY }}' SWR_USERNAME='${{ secrets.SWR_USERNAME }}' \
-             SWR_PASSWORD='${{ secrets.SWR_PASSWORD }}' IMAGE='$IMAGE_REF' \
-             TARGET_SHA='${{ github.sha }}' bash -s" <<'REMOTE'
-          set -euo pipefail
-          cd /root/ztb_demo
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "bash -n /tmp/ztb-deploy.sh && echo 'bash -n 通过'"
 
-          echo "== 1/4 代码对齐到 $TARGET_SHA =="
-          git fetch --depth 1 origin "$TARGET_SHA" || git fetch --depth 1
-          git reset --hard "$TARGET_SHA"
+      - name: 3/3 执行部署脚本
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "IMAGE='${{ env.SWR_IMAGE }}:${{ needs.build-and-push.outputs.sha_short }}' TARGET_SHA='${{ github.sha }}' SWR_REGISTRY='${{ env.SWR_REGISTRY }}' SWR_USERNAME='${{ secrets.SWR_USERNAME }}' SWR_PASSWORD='${{ secrets.SWR_PASSWORD }}' bash /tmp/ztb-deploy.sh"
 
-          echo "== 2/4 拉镜像 $IMAGE =="
-          printf '%s' "$SWR_PASSWORD" | docker login -u "$SWR_USERNAME" --password-stdin "$SWR_REGISTRY"
-          docker pull "$IMAGE"
-          docker tag  "$IMAGE" ztb-api:latest
+      # 旧的 20 行内联远端脚本已删除，逻辑搬到 deploy/deploy.sh
+      # （可 bash -n、可本地直跑、无 YAML 嵌套）。
+      # 部署目标机器不参与代码同步：需要的 compose 文件由上面第 1 步 scp 推过去。
 
-          echo "== 3/4 重建 api + feishu =="
-          docker compose -f deploy/api/docker-compose.yml -f deploy/api/docker-compose.prod.yml \
-            up -d --no-build --force-recreate api feishu
-
-          echo "== 4/4 健康检查 =="
-          for i in $(seq 1 30); do
-            sleep 4
-            if curl -fsS http://127.0.0.1:8000/health | grep -q agent_ready; then
-              echo "OK: 后端就绪"; exit 0
-            fi
-          done
-          echo "FAIL: 90s 内未就绪"; docker logs --tail 50 ztb-api; exit 1
-          REMOTE
