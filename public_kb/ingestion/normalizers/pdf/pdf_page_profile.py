@@ -22,6 +22,19 @@ from typing import Any, Sequence, Tuple
 
 _ARTICLE_RE = re.compile(r"第[一二三四五六七八九十百千\d]+[章节条款]")
 
+#: 「像表格边框」的线段长度下限。
+#:
+#: 为什么必须按长度过滤（2026-11-29 线上实测）：网页打印件的页脚会把文字渲染成
+#: 大量字符级小方框路径，一页产生 **460 条 1.5pt 横线 + 230 条 0.5pt 竖线**
+#: （页面 595×842pt）。旧实现只判线段方向、不判长度，这些碎片被当成
+#: 「规整有框表格」→ 该页被判 Tier B → Tier B 未实现会被升级到 Tier C（MinerU）
+#: → 一份**纯文字 PDF** 也要出网解析，远端一旦不可用（如 token 失效）就整份失败。
+#: 真实表格的边框一定远长于这个量级，所以用「页宽/页高比例 + 绝对下限」双保险。
+_TABLE_H_MIN_RATIO = 0.03   # 横线 ≥ 页宽 3%（A4 595pt ≈ 17.9pt）
+_TABLE_V_MIN_RATIO = 0.01   # 竖线 ≥ 页高 1%（A4 842pt ≈ 8.4pt）
+_TABLE_H_MIN_ABS = 20.0
+_TABLE_V_MIN_ABS = 10.0
+
 
 @dataclass(frozen=True)
 class PageProfile:
@@ -81,7 +94,7 @@ def build_page_profile(
         gap_ratio=two_col_gap_ratio,
     )
 
-    table_hlines, table_vlines = _count_table_lines(page)
+    table_hlines, table_vlines = _count_table_lines(page, width, height)
     table_candidate = table_hlines >= table_min_lines or table_vlines >= table_min_lines
 
     img_ratio = _content_img_ratio(page, width, height, background_img_ratio)
@@ -178,16 +191,27 @@ def detect_two_columns(
     return _detect_two_col(blocks, threshold, min_side_blocks)
 
 
-def _count_table_lines(page: Any) -> tuple[int, int]:
+def _count_table_lines(page: Any, width: float, height: float) -> tuple[int, int]:
+    """统计「像表格边框」的横线/竖线数量（只数足够长的线段）。
+
+    判据见模块顶部 ``_TABLE_*`` 常量：按页宽/页高比例 + 绝对下限过滤。
+    长度不足的线段（字符级碎片、下划线、装饰点线）一律不计入——
+    否则「没有表格的纯文字页」也会被判成 ``table_regular``。
+    """
+    min_h = max(_TABLE_H_MIN_ABS, width * _TABLE_H_MIN_RATIO) if width else _TABLE_H_MIN_ABS
+    min_v = max(_TABLE_V_MIN_ABS, height * _TABLE_V_MIN_RATIO) if height else _TABLE_V_MIN_ABS
     h = v = 0
     for drawing in page.get_drawings() or []:
         for item in drawing.get("items", []):
-            if item[0] == "l":
-                p1, p2 = item[1], item[2]
-                if abs(p1.y - p2.y) < 0.5:
-                    h += 1
-                elif abs(p1.x - p2.x) < 0.5:
-                    v += 1
+            if item[0] != "l":
+                continue
+            p1, p2 = item[1], item[2]
+            dx = abs(p2.x - p1.x)
+            dy = abs(p2.y - p1.y)
+            if dy < 0.5 and dx >= min_h:
+                h += 1
+            elif dx < 0.5 and dy >= min_v:
+                v += 1
     return h, v
 
 

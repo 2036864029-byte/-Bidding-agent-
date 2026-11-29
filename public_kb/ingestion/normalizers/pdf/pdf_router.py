@@ -129,8 +129,30 @@ class PdfRouter:
                 img_min_text_chars=settings.pdf_tiered_img_min_text_chars,
                 # table_min_lines 暂沿用分类器默认值；T2B 表格骨架启用时再传入
             )
-            miner_u_api = miner_u_parser or MinerUApiParser(settings)
-            self._miner_u_router = MinerURouter(settings, parser=miner_u_api)
+            if miner_u_parser is None:
+                # Tier C（复杂页）用哪个解析器，**只由 parser_factory 决定**，
+                # 本类不再硬编码具体实现类。
+                #
+                # 历史：这里原本固定 `MinerUApiParser(settings)`（自建 /parse 客户端），
+                # 而 parser_factory 的 official 分支给的是 `MinerUCloudParser`（云 API）。
+                # 两条选择逻辑并存 → 一旦 factory 不注入，Tier C 就会悄悄换成另一个后端，
+                # 排查时只看日志根本发现不了。2026-11-29 收拢成单一来源。
+                from ...parser_factory import build_remote_parser  # 延迟导入：避免循环依赖
+
+                miner_u_parser = build_remote_parser(settings)
+                if miner_u_parser is None:
+                    # backend=local 时不存在"远端 Tier C"。保留历史兜底（自建 /parse），
+                    # 但必须显式告警——否则会在空的 PDF_PARSE_BASE_URL 上到运行时才炸，
+                    # 报错还指向不到配置问题。
+                    logger.warning(
+                        "三档路由已开启，但 pdf_parse_backend=local（没有远端 Tier C 后端）；"
+                        "回退到自建 /parse 解析器，需要 PDF_PARSE_BASE_URL 指向可用的 MinerU 服务。"
+                        "要接云 API 请设 PDF_PARSE_BACKEND=official。"
+                    )
+                    miner_u_parser = MinerUApiParser(settings)
+                else:
+                    logger.info("Tier C 解析器: %s", type(miner_u_parser).__name__)
+            self._miner_u_router = MinerURouter(settings, parser=miner_u_parser)
         else:
             self._fallback_parser = MinerUParser(settings)
 
