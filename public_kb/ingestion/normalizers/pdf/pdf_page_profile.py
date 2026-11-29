@@ -35,6 +35,24 @@ _TABLE_V_MIN_RATIO = 0.01   # 竖线 ≥ 页高 1%（A4 842pt ≈ 8.4pt）
 _TABLE_H_MIN_ABS = 20.0
 _TABLE_V_MIN_ABS = 10.0
 
+#: 双栏中缝位置窗口（中缝中心 x / 页宽）。
+#:
+#: 为什么需要（2026-11-29 线上事故）：网页打印件的末页（logo + 一行「分享到」+
+#: 版权/备案信息）在 x0 上产生 147pt 大间隙，被当成双栏 → 列序置信度 0.71
+#: （< 0.80）→ uncertain → Tier C（MinerU）→ 远端 401 → **整份 PDF 失败**。
+#: 该页的空白落在页宽 21.6% 处（左标签/页脚与右侧正文之间），不是栏间中缝。
+#:
+#: 注意判据取「真实中缝」而不是 `two_col_split_x`：后者是 x0 间隙的中点，会被
+#: 左栏缩进/居中标题拉偏（实测 p133/p142/p554 的 split 只有 0.195~0.247，却是
+#: 货真价实的双栏页；按 split 卡 25% 会误伤）。中缝中心 =（左簇中不跨栏的最大
+#: x1 + 右簇最小 x0）/ 2。
+#:
+#: 实测（DATA/raw_data/law_pdf 4 本 ~1900 页）：真双栏页中缝中心 0.307~0.790，
+#: 上述故障页 0.216。下界 0.25（两侧各留 5.7pp / 3.4pp 余量）；上界 0.85 只拦截
+#: 「正文 + 右缘页码条」这类极端布局——实测取 0.75 会误伤 0.777/0.790 的真双栏页。
+_TWO_COL_GUTTER_MIN_RATIO = 0.25
+_TWO_COL_GUTTER_MAX_RATIO = 0.85
+
 
 @dataclass(frozen=True)
 class PageProfile:
@@ -171,14 +189,41 @@ def _detect_two_col(
     return 0.0, 0.0, False
 
 
+def _gutter_center(blocks: Sequence[Any], split_x: float) -> float | None:
+    """估算真实中缝中心 x（取不到返回 None）。
+
+    做法：按 x0 把块分到 split_x 两侧；右簇最小 x0 就是右栏左边缘；左簇里
+    **不跨过该边缘**的最大 x1 就是左栏右边缘（跨栏的通栏标题/页脚 x1 很大，
+    会被这步自然排除）；两者中点即中缝中心。
+
+    取不到的情形（返回 None，调用方保持原判定，避免误伤）：
+      - 某一侧没有文本块；
+      - 左簇所有块的 x1 都 ≥ 右簇最小 x0（目录页点线/长表格行把左块拉满，
+        或 split_x 本身落在某块内部）。
+    """
+    left = [b for b in blocks if len(b) >= 4 and float(b[0]) < split_x]
+    right = [b for b in blocks if len(b) >= 4 and float(b[0]) >= split_x]
+    if not left or not right:
+        return None
+    right_min = min(float(b[0]) for b in right)
+    left_max = max(
+        (float(b[2]) for b in left if float(b[2]) < right_min), default=None
+    )
+    if left_max is None:
+        return None
+    return (left_max + right_min) / 2.0
+
+
 def detect_two_columns(
     blocks: Sequence[Any],
     *,
     page_width: float,
     min_side_blocks: int = 3,
     gap_ratio: float = 0.15,
+    gutter_min_ratio: float = _TWO_COL_GUTTER_MIN_RATIO,
+    gutter_max_ratio: float = _TWO_COL_GUTTER_MAX_RATIO,
 ) -> tuple[float, float, bool]:
-    """双栏判定：x0 大间隙直判。
+    """双栏判定：x0 大间隙直判 + 中缝位置校验。
 
     历史（2026-09-06 回退）：曾在此加 x1（右边缘）双峰兜底，试图抢救 x0
     间隙被表单缩进填平的串栏页；三书实测证明其无判别力——两端对齐排版的
@@ -186,9 +231,22 @@ def detect_two_columns(
     判双栏 → 置信度不足 → 洪水送 MinerU（52 个范围/册）。x0 无间隙的表单
     页由解析时防御 `needs_two_column_defense`（行宽中位 + x0 双峰）兜住，
     分档层不再承担双栏识别。
+
+    2026-11-29 补充中缝位置校验：x0 大间隙也可能是「左标签/页脚 vs 右侧
+    正文」的空白（线上故障页 21.6% 处），并非栏间中缝。判据见
+    `_TWO_COL_GUTTER_MIN_RATIO` 上方注释；中缝位置取不到时保持原判定。
     """
     threshold = page_width * gap_ratio if page_width else 0.0
-    return _detect_two_col(blocks, threshold, min_side_blocks)
+    gap, split_x, has_two_col = _detect_two_col(blocks, threshold, min_side_blocks)
+    if not has_two_col:
+        return 0.0, 0.0, False
+    if page_width:
+        center = _gutter_center(blocks, split_x)
+        if center is not None:
+            ratio = center / page_width
+            if not (gutter_min_ratio <= ratio <= gutter_max_ratio):
+                return 0.0, 0.0, False
+    return gap, split_x, True
 
 
 def _count_table_lines(page: Any, width: float, height: float) -> tuple[int, int]:
