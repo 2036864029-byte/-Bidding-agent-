@@ -161,6 +161,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           build-args: |
             BASE_IMAGE=${{ env.SWR_BASE_IMAGE }}:${{ needs.build-base.outputs.lock_hash }}
+            APT_MIRROR=deb.debian.org
           cache-from: type=gha
           cache-to: type=gha,mode=max
           labels: |

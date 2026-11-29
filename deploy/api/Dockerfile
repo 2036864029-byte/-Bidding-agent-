@@ -44,17 +44,55 @@ RUN command -v uv >/dev/null 2>&1 || pip install --no-cache-dir uv
 
 WORKDIR /app
 
-# ① 再拷一次依赖清单
+# ① 系统库：图片 OCR 必需（opencv / onnxruntime 的 native 依赖）
+#
+# 为什么必须显式装：`python:3.11-slim` 里**一个都没有**。缺 libxcb.so.1 时
+# `import cv2` 直接 ImportError，而 rapidocr 在 import 阶段就会 import cv2 →
+# 整条图片 OCR 链路失效。更麻烦的是它在业务里是**静默降级**：
+#
+#   [ERROR] normalizers.image.image: RapidOCR 初始化失败（图片 OCR 降级为不可用）:
+#           libxcb.so.1: cannot open shared object file
+#
+# 上传接口照样返回 200，只是解析结果为空 —— 用户看到的就是"传了图没反应"。
+# （2026-11-29 线上实测：本 Dockerfile 及其历史版本从未装过这些库，
+#   即容器内的图片 OCR 一直不可用；本地 Windows 因 opencv 自带 DLL 才正常。）
+#
+# 放在这里而不是 Dockerfile.base：base 的 tag 是 `uv.lock` 的哈希，往 base 里加东西
+# 不会改 tag，SWR 上那份旧 base 会被继续复用（等于没改）；要让它生效得换 tag 并
+# 重推 933 MB。放子镜像只需推这 ~80 MB 的一层，且命令不变就永远命中缓存。
+#
+# ⚠️ apt 源换成阿里云，理由与 pip 用 aliyun 同源：服务器直连 deb.debian.org
+# 实测 9.6 MB 的索引 5 分钟都下不完。可用 --build-arg APT_MIRROR=deb.debian.org
+# 覆盖（境外 runner 若觉得慢也可以换回官方源）。
+ARG APT_MIRROR=mirrors.aliyun.com
+RUN sed -i "s|deb.debian.org|${APT_MIRROR}|g" \
+        /etc/apt/sources.list.d/debian.sources 2>/dev/null || true; \
+    sed -i "s|deb.debian.org|${APT_MIRROR}|g" \
+        /etc/apt/sources.list 2>/dev/null || true; \
+    apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libgl1 \
+        libglib2.0-0 \
+        libsm6 \
+        libxext6 \
+        libxrender1 \
+        libx11-6 \
+        libxcb1 \
+        libxkbcommon0 \
+        libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# ② 再拷一次依赖清单
 #    对 ①（ztb-base）：内容与 base 里的一致 → 本层与下面的 `uv sync` 全部命中缓存
 #    对 ②（纯 python）  ：与拆分前的行为一致
 #    对「lock 变了但 base 没重建」：这里与 base 的不一致 → 触发补装（自愈）
 COPY pyproject.toml uv.lock ./
 
-# ② 依赖自愈层（正常情况 0 产物；base 过期时补装增量）
+# ③ 依赖自愈层（正常情况 0 产物；base 过期时补装增量）
 RUN uv sync --frozen --no-dev --no-install-project \
     && rm -rf /root/.cache /tmp/*
 
-# ③ 业务代码（含包内的运行时资源：
+# ④ 业务代码（含包内的运行时资源：
 #    core/config/profiles/models.yaml、orchestration/routing_rules.yaml 等）
 #    改代码只会让下面这几层失效 —— 这正是"日常发版只推几 MB"的原因
 COPY agent/ ./agent/
