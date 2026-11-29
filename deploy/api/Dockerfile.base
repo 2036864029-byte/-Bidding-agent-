@@ -1,0 +1,54 @@
+# ============================================================
+# ztb 依赖基础镜像（只装运行期依赖，不含业务代码）
+# ============================================================
+# 目的：把「933 MB 的依赖层」与「几 MB 的业务代码层」解耦。
+#
+# 为什么需要它（2026-11-28 实测）：
+#   镜像 1.48 GB 里，`uv sync` 那一层就占 933 MB（63%），业务代码全部加起来不到 2 MB。
+#   而镜像仓库按**层内容**去重：只要依赖层不变，日常发版就只推那 2 MB。
+#   现状是单文件 Dockerfile —— `uv.lock` 一变、或缓存没命中，就得把 933 MB 整个重传
+#   （服务器出网 6.5 Mbps → 约 30 分钟；跨境更久）。
+#
+# tag 约定：`ztb-base:<uv.lock 的 sha256 前 12 位>`
+#   锁文件不变 → tag 不变 → 不需要重建；
+#   锁文件变了 → tag 变 → CI 发现 SWR 里没有这个 tag，才构建一次。
+#   这样「基础镜像」与「依赖集合」严格一一对应，不会出现 base 是上周的、依赖是今天的。
+#
+# 构建（仓库根目录）：
+#   docker build -f deploy/api/Dockerfile.base \
+#     -t ztb-base:$(sha256sum uv.lock | cut -c1-12) .
+#
+# ⚠️ 本文件**不要** COPY 任何业务代码：一旦拷了代码，改一行代码就会让它重建，
+#    937 MB 的解耦收益当场归零。
+# ============================================================
+ARG BASE_IMAGE=python:3.11-slim
+FROM ${BASE_IMAGE}
+
+# pip 走阿里云镜像：本机与服务器实测均可达（pypi.org 跨境在服务器上仅 36~60 KB/s）
+# UV_NO_CACHE=1：uv 默认把下载/解包缓存留在 /root/.cache，**实测占 891 MB**。
+# 别删这一行，否则镜像会重新膨胀近一倍。
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ \
+    PIP_TRUSTED_HOST=mirrors.aliyun.com \
+    UV_LINK_MODE=copy \
+    UV_NO_CACHE=1
+
+# uv：项目用它管理依赖（pyproject + uv.lock），容器内也用同一套保证版本一致
+RUN pip install --no-cache-dir uv
+
+WORKDIR /app
+
+# 只拷依赖清单 —— 这是本镜像唯一的"输入"，改代码不影响它
+COPY pyproject.toml uv.lock ./
+
+# 装依赖（进 /app/.venv）
+#   --frozen             严格按 uv.lock（lock 过期会失败，需先 uv lock）
+#   --no-dev             生产不带评测依赖（ragas 等）
+#   --no-install-project 本项目不是包（无 [build-system]），只装依赖
+#   末尾清 /root/.cache 是兜底：即便某天有人去掉 UV_NO_CACHE，也不会把缓存打进镜像
+RUN uv sync --frozen --no-dev --no-install-project \
+    && rm -rf /root/.cache /tmp/*
+
+# 让下游镜像默认就用这份 venv（子 Dockerfile 会再声明一次，幂等）
+ENV PATH="/app/.venv/bin:$PATH"

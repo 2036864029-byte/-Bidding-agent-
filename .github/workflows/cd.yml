@@ -1,5 +1,14 @@
 # CD —— 「构建镜像 → 推华为 SWR → 手动批准 → 服务器 pull」
 #
+# ── 三个 job ──
+#   build-base     依赖基础镜像（deploy/api/Dockerfile.base）。
+#                  tag = uv.lock 的 sha256 前 12 位；SWR 里已存在就跳过，
+#                  所以只有「真的加了/删了依赖」时才跑一次 933 MB 的构建推送。
+#   build-and-push 业务镜像，`FROM <base>:<lock hash>`。依赖层直接继承（不上传），
+#                  日常发版只推那不到 2 MB 的代码层。
+#   deploy         绑 production environment（人工批准）后，SSH 到服务器执行
+#                  deploy/deploy.sh（拉镜像 → 重建容器 → 健康检查）。
+#
 # ── 为什么是 workflow_dispatch（手动触发）──
 #   部署不该在每次 push 时自动发生：main 上的一次文档提交也会把生产镜像换掉。
 #   日常流程是：push → CI 绿 → 需要发版时手动点一次本工作流。
@@ -45,10 +54,64 @@ env:
   # 华为 SWR：区域固定的域名 + 组织/仓库名（非敏感，直接写死好排查）
   SWR_REGISTRY: swr.cn-north-4.myhuaweicloud.com
   SWR_IMAGE: swr.cn-north-4.myhuaweicloud.com/ztb-agent/ztb-api
+  # 依赖基础镜像（见 deploy/api/Dockerfile.base）。tag = uv.lock 的 sha256 前 12 位。
+  # 镜像 1.48 GB 里 933 MB 是依赖层、业务代码不到 2 MB；层按内容去重，
+  # 所以只要依赖层不变，日常发版只需推那 2 MB（此前每次都要重传 933 MB）。
+  SWR_BASE_IMAGE: swr.cn-north-4.myhuaweicloud.com/ztb-agent/ztb-base
 
 jobs:
-  # ── Job 1: 构建并推送（不需要审批，先出可部署的产物）──────────────
+  # ── Job 0: 依赖基础镜像（仅在 uv.lock 变化时才真正构建）──────────────
+  # 用「该 tag 在 SWR 里是否已存在」判断，而不是 git diff ——
+  # workflow_dispatch 手动触发时没有可比的上一个 commit，tag 探测更可靠。
+  build-base:
+    runs-on: ubuntu-latest
+    outputs:
+      lock_hash: ${{ steps.lock.outputs.hash }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 计算依赖清单哈希（= base 镜像 tag）
+        id: lock
+        run: echo "hash=$(sha256sum uv.lock | cut -c1-12)" >> "$GITHUB_OUTPUT"
+
+      - name: 登录华为 SWR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.SWR_REGISTRY }}
+          username: ${{ secrets.SWR_USERNAME }}
+          password: ${{ secrets.SWR_PASSWORD }}
+
+      - name: 探测该 tag 是否已存在
+        id: probe
+        run: |
+          REF="${SWR_BASE_IMAGE}:${{ steps.lock.outputs.hash }}"
+          if docker manifest inspect "$REF" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "已存在，跳过构建：$REF"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "不存在，需要构建：$REF"
+          fi
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.probe.outputs.exists == 'false'
+
+      # 只在依赖真变了时跑一次（约 933 MB，跨境较慢，属一次性成本）
+      - name: 构建并推送依赖基础镜像
+        if: steps.probe.outputs.exists == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/api/Dockerfile.base
+          push: true
+          platforms: linux/amd64
+          tags: ${{ env.SWR_BASE_IMAGE }}:${{ steps.lock.outputs.hash }}
+          cache-from: type=gha,scope=base
+          cache-to: type=gha,mode=max,scope=base
+
+  # ── Job 1: 构建并推送业务镜像（不需要审批，先出可部署的产物）──────────
   build-and-push:
+    needs: build-base
     runs-on: ubuntu-latest
     outputs:
       # deploy job 靠它拼镜像 tag；没有这行 `needs.*.outputs` 会是空串
@@ -83,7 +146,10 @@ jobs:
           password: ${{ secrets.SWR_PASSWORD }}
 
       # 构建参数与本地/服务器保持一致，见 deploy/api/Dockerfile 的 ARG BASE_IMAGE。
-      # runner 在境外，docker.io 官方镜像可直连；国内服务器才需要 BASE_IMAGE 走加速。
+      # 这里把 base 指到「按 uv.lock 哈希固定」的依赖镜像：
+      #   - 命中 → 依赖层直接继承（SWR 里已有该层，**不上传**），只推几 MB 代码层
+      #   - 万一 base 落后于 uv.lock（有人加了依赖没重建 base）→ 主 Dockerfile 里的
+      #     `uv sync --frozen` 会把缺的补装进一个**增量层**，只传那几十 MB，不会缺依赖
       - name: 构建并推送
         uses: docker/build-push-action@v6
         with:
@@ -93,6 +159,8 @@ jobs:
           # 只出 amd64：服务器是 x86_64，多平台会显著拖慢且需要 QEMU
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            BASE_IMAGE=${{ env.SWR_BASE_IMAGE }}:${{ needs.build-base.outputs.lock_hash }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           labels: |
