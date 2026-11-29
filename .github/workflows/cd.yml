@@ -211,10 +211,12 @@ jobs:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         run: |
           mkdir -p ~/.ssh
-          # tr -d '\r'：私钥从 Windows 编辑器/网页粘贴进 Secret 时可能带 CRLF，
-          # OpenSSH 读到 CR 会报 "error in libcrypto / invalid format"。
-          # 这里统一去掉，让"粘贴时多了个换行"这种小事不再毁掉一次部署。
-          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          # 私钥从网页/记事本粘进 Secret 时容易带 CRLF 或末尾空行：
+          #   - CR → OpenSSH 报 "error in libcrypto / invalid format"
+          #   - 末尾空行 → 同样可能解析失败，且报错完全指不到真正原因
+          # 这里统一去掉 CR 与所有空行（OpenSSH 私钥内部不会有空行），
+          # 让"粘贴时多了个换行"这种小事不再毁掉一次部署。
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           timeout 20 ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           chmod 600 ~/.ssh/known_hosts
