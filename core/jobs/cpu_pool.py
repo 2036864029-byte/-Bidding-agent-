@@ -81,6 +81,7 @@ def parse_file_worker(data: bytes, name: str) -> dict:
         "markdown": r.markdown,
         "preview": r.preview,
         "chunk_count": r.chunk_count,
+        "diagnostics": r.diagnostics,
     }
 
 

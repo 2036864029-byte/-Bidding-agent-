@@ -588,6 +588,7 @@ def create_app(
             "source_format": record.source_format,
             "preview": record.preview,
             "chunk_count": record.chunk_count,
+            "diagnostics": res.get("diagnostics") or {},
             "session_id": session,
         }
 

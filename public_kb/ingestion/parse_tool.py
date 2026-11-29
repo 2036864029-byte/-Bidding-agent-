@@ -62,6 +62,28 @@ def _preview(markdown: str, limit: int = _PREVIEW_CHARS) -> str:
     return text[:limit] + "..."
 
 
+def _ocr_diagnostics(irs: list) -> Dict[str, Any]:
+    """提取图片 OCR 降级信息（放到 diagnostics，避免"静默空结果"）。
+
+    ImageOcrNormalizer 在引擎不可用/识别失败/无文本时返回 `ocr_note` 与
+    `quality_score`（见 normalizers/image/image.py::_degraded）。这里把它抬到
+    解析结果的 diagnostics，让上传接口/日志能给出原因，而不是只说"没解析出文本"。
+    """
+    diag: Dict[str, Any] = {}
+    for ir in irs:
+        meta = getattr(ir, "metadata", None) or {}
+        note = meta.get("ocr_note")
+        if not note:
+            continue
+        diag["ocr_degraded"] = True
+        diag["ocr_note"] = str(note)
+        score = meta.get("quality_score")
+        if score is not None:
+            diag["quality_score"] = score
+        break
+    return diag
+
+
 def _parse_path(path: Path, settings: Settings) -> tuple[str, str, list]:
     """对文件路径跑三段式 Stage A 规范化，返回 (format, markdown_joined, irs)。"""
     from .normalizers import build_normalizer
@@ -114,21 +136,36 @@ def parse_file(
         finally:
             _safe_unlink(tmp_path)
 
+    diagnostics: Dict[str, Any] = {"parsed_irs": len(irs)}
+    diagnostics.update(_ocr_diagnostics(irs))
+    if diagnostics.get("ocr_degraded"):
+        logger.warning(
+            "图片 OCR 降级 %s: %s", name, diagnostics.get("ocr_note")
+        )
+
     if not markdown.strip():
+        note = diagnostics.get("ocr_note")
+        if note:
+            raise ValueError(
+                f"图片「{name}」未解析出可读文本（OCR 诊断：{note}）"
+            )
         raise ValueError(f"文件「{name}」未解析出可读文本")
 
     from .handoff import chunk_markdown
     from .transforms import TextCleaner
 
-    cleaned = TextCleaner().clean(markdown)
-    docs = chunk_markdown(cleaned, name, settings)
+    # 图片没有分页概念：图内短行/独立数字是正文，不能按"页眉页码"规则删掉。
+    # 实测纯英文 "ABC123" 走默认清洗会被清空（OCR 成功却 0 字）。
+    cleaner = TextCleaner.Lenient if fmt == "image" else TextCleaner
+    cleaned = cleaner.clean(markdown)
+    docs = chunk_markdown(cleaned, name, settings, cleaner=cleaner)
     result = FileParseResult(
         source_name=name,
         source_format=fmt,
         markdown=cleaned,
         preview=_preview(cleaned),
         chunk_count=len(docs),
-        diagnostics={"parsed_irs": len(irs)},
+        diagnostics=diagnostics,
     )
     logger.info(
         "FileParseTool: %s (%s) → %d 块, %d 字符",

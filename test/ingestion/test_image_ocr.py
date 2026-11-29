@@ -108,3 +108,66 @@ def test_build_normalizer_and_router_classify():
         assert r.classify(p) == "image"
     finally:
         p.unlink()
+
+
+# ── parse_file 端到端（图片）：短行保留 + OCR 失败原因透传 ──────────
+
+
+def _fake_png(tmp_path):
+    p = tmp_path / "x.png"
+    p.write_bytes(b"\x89PNG\r\n\x1a\n")
+    return p
+
+
+def test_parse_image_keeps_short_ascii(monkeypatch, tmp_path):
+    """纯英文/编号图：OCR 成功后不得被清洗规则清空（回归：ABC123 → 0 字）。"""
+    import public_kb.ingestion.normalizers.image.image as image_mod
+    from public_kb.ingestion.parse_tool import parse_file
+
+    monkeypatch.setattr(
+        image_mod,
+        "_get_engine",
+        lambda: (_FakeEngine([_row("ABC123", top=10, bottom=40)]), None),
+    )
+
+    r = parse_file(_fake_png(tmp_path))
+
+    assert r.source_format == "image"
+    assert "ABC123" in r.markdown
+    assert r.chunk_count >= 1
+    assert not r.diagnostics.get("ocr_degraded")
+
+
+def test_parse_image_ocr_unavailable_reports_reason(monkeypatch, tmp_path):
+    """引擎不可用 → 报错信息带 OCR 诊断，而不是只说"未解析出可读文本"。"""
+    import pytest
+
+    import public_kb.ingestion.normalizers.image.image as image_mod
+    from public_kb.ingestion.parse_tool import parse_file
+
+    monkeypatch.setattr(
+        image_mod,
+        "_get_engine",
+        lambda: (None, RuntimeError("libxcb.so.1: cannot open shared object file")),
+    )
+
+    with pytest.raises(ValueError) as ei:
+        parse_file(_fake_png(tmp_path))
+
+    msg = str(ei.value)
+    assert "OCR 诊断" in msg
+    assert "libxcb" in msg
+
+
+def test_parse_image_no_text_reports_reason(monkeypatch, tmp_path):
+    import pytest
+
+    import public_kb.ingestion.normalizers.image.image as image_mod
+    from public_kb.ingestion.parse_tool import parse_file
+
+    monkeypatch.setattr(
+        image_mod, "_get_engine", lambda: (_FakeEngine([]), None)
+    )
+
+    with pytest.raises(ValueError, match="no_text_found"):
+        parse_file(_fake_png(tmp_path))

@@ -4,9 +4,11 @@
 
 清洗规则（按序执行）：
 1. 去除页眉页脚 —— 连续出现的重复短行（如每页顶部的书名/章节名）
-2. 去除页码 —— 独立的纯数字行
+2. 去除页码 —— 独立的纯数字行（可用 `drop_page_numbers=False` 关闭）
 3. 去除噪声短行 —— 仅删除无汉字的符号/装饰短行（A2-1：不再"<10 字全删"，
-   含汉字的正文碎片如"理机构。"必须保留，否则双栏行尾丢字）
+   含汉字的正文碎片如"理机构。"必须保留，否则双栏行尾丢字）。
+   **图片 OCR 用 `TextCleaner.Lenient` 关闭本规则**：图内短行/编号是正文，
+   不是分页噪声（实测纯英文 "ABC123" 会被旧规则清空）。
 4. 压缩多余空行 —— 连续 3+ 空行压缩为 2 个
 """
 
@@ -65,11 +67,20 @@ class TextCleaner:
     )
 
     @staticmethod
-    def clean(raw_markdown: str) -> str:
+    def clean(
+        raw_markdown: str,
+        *,
+        drop_page_numbers: bool = True,
+        drop_short_noise: bool = True,
+    ) -> str:
         """对原始 Markdown 文本执行全链路清洗。
 
         Args:
             raw_markdown: MinerU 解析产出的原始 Markdown 字符串。
+            drop_page_numbers: 删除独立的纯数字行（分页类文档取 True；
+                图片 OCR 取 False —— 图内独立数字是内容）。
+            drop_short_noise: 删除「<10 字符且不含汉字」的行（分页类文档取
+                True；图片 OCR 取 False —— 图内短行/编号是正文）。
 
         Returns:
             清洗后的干净 Markdown 字符串。
@@ -87,19 +98,22 @@ class TextCleaner:
         ]
 
         # ── 步骤 2: 移除页码行 ──
-        lines = [
-            line for line in lines
-            if not TextCleaner._PAGE_NUMBER_RE.match(line)
-        ]
+        if drop_page_numbers:
+            lines = [
+                line for line in lines
+                if not TextCleaner._PAGE_NUMBER_RE.match(line)
+            ]
 
         # ── 步骤 3: 移除噪声短行（A2-1：不再"<10 字全删"）──
         # 含汉字的短行是正文碎片（双栏行尾，如"理机构。"）或短标题，必须保留；
         # 旧规则按长度一刀切把它们当噪声丢弃，是跨页/跨栏丢字的根因之一。
         # 仅删除无汉字的纯符号/装饰短行（页标记、点线、隔离线等）。
-        lines = [
-            line for line in lines
-            if TextCleaner._keep_line(line)
-        ]
+        # 图片 OCR 场景不执行（Lenient）：图内短行/编号就是内容本身。
+        if drop_short_noise:
+            lines = [
+                line for line in lines
+                if TextCleaner._keep_line(line)
+            ]
 
         # ── 步骤 3.5: 行级 LaTeX/乱码清洗（A2-2）──
         lines = [
@@ -120,6 +134,23 @@ class TextCleaner:
                 cleaned.append(line)
 
         return "\n".join(cleaned)
+
+    class Lenient:
+        """图片 OCR 专用清洗器：保留短行与独立数字。
+
+        图片没有「分页」概念，图内短行（如金额、编号、英文单词）就是正文；
+        沿用分页文档的页码/短行删除规则会把内容清空（实测纯英文 "ABC123"
+        OCR 成功却产出 0 字）。只做与内容无关的步骤：页标记/图片链接剥离、
+        重复页眉、LaTeX 清洗、空行压缩。
+        """
+
+        @staticmethod
+        def clean(raw_markdown: str) -> str:
+            return TextCleaner.clean(
+                raw_markdown,
+                drop_page_numbers=False,
+                drop_short_noise=False,
+            )
 
     @staticmethod
     def _keep_line(line: str) -> bool:

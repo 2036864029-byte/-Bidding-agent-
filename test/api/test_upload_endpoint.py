@@ -97,6 +97,47 @@ def test_upload_parse_failure_400(monkeypatch):
     assert r.status_code == 400
 
 
+def test_upload_returns_diagnostics(monkeypatch):
+    """解析诊断（如 OCR 降级信息）随上传响应返回，前端可据此提示。"""
+    monkeypatch.setattr(
+        "api.server._parse_upload",
+        lambda data, name: {
+            "source_name": name, "source_format": "image",
+            "markdown": "ABC123", "preview": "ABC123", "chunk_count": 1,
+            "diagnostics": {"parsed_irs": 1},
+        },
+    )
+    filestore.reset_store()
+    client, _ = _client()
+
+    body = client.post(
+        "/files/upload", files={"file": ("x.png", b"\x89PNG", "image/png")}
+    ).json()
+
+    assert body["diagnostics"]["parsed_irs"] == 1
+
+
+def test_upload_failure_detail_carries_ocr_reason(monkeypatch):
+    """OCR 不可用的原因必须出现在 400 detail 里，不能只说"未解析出可读文本"。"""
+    def bad_parse(data, name):
+        raise ValueError(
+            "图片「x.png」未解析出可读文本"
+            "（OCR 诊断：rapidocr 不可用: libxcb.so.1）"
+        )
+
+    monkeypatch.setattr("api.server._parse_upload", bad_parse)
+    filestore.reset_store()
+    client, _ = _client()
+
+    r = client.post(
+        "/files/upload", files={"file": ("x.png", b"\x89PNG", "image/png")}
+    )
+
+    assert r.status_code == 400
+    assert "OCR 诊断" in r.json()["detail"]
+    assert "libxcb" in r.json()["detail"]
+
+
 def test_upload_rejects_unsupported_extension():
     """W0-8：扩展名白名单外的文件直接拒绝，不进解析链路。"""
     filestore.reset_store()
