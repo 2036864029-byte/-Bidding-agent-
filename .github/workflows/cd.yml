@@ -200,6 +200,12 @@ jobs:
     #    判「Invalid workflow file: Unrecognized named-value: 'env'」（2026-11-28 踩到）。
     #    改为在 step 内用 shell 变量拼，workflow 级 env 会作为环境变量注入 step。
     steps:
+      # ⚠️ 必须有 checkout：本 job 要把 deploy/deploy.sh 和两个 compose 文件 scp 到服务器，
+      #    这些都来自仓库。旧版 deploy job 不需要（那时是在服务器上 git fetch 同步代码），
+      #    重构后漏了这一步 → `scp: stat local "deploy/deploy.sh": No such file or directory`
+      #    （2026-11-29 实测踩到，5 秒就红）。
+      - uses: actions/checkout@v4
+
       # ── 三步部署：上传 → 语法检查 → 执行 ──────────────────────────────
       # 远端逻辑全部在 deploy/deploy.sh 里，本 workflow **不再内联任何远端脚本**
       # （此前把 20 多行 bash 直接嵌在 YAML 的 heredoc 里，引号/缩进/CRLF 任一处出错
