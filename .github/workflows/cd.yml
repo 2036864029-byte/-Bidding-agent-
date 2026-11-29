@@ -236,7 +236,7 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=15 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "IMAGE='${{ env.SWR_IMAGE }}:${{ needs.build-and-push.outputs.sha_short }}' TARGET_SHA='${{ github.sha }}' SWR_REGISTRY='${{ env.SWR_REGISTRY }}' SWR_USERNAME='${{ secrets.SWR_USERNAME }}' SWR_PASSWORD='${{ secrets.SWR_PASSWORD }}' bash /tmp/ztb-deploy.sh"
+            "IMAGE='${{ env.SWR_IMAGE }}:${{ needs.build-and-push.outputs.sha_short }}' TARGET_SHA='${{ github.sha }}' SWR_REGISTRY='${{ env.SWR_REGISTRY }}' SWR_USERNAME='${{ secrets.SWR_USERNAME }}' SWR_PASSWORD='${{ secrets.SWR_PASSWORD }}' DEPLOY_ACTOR='${{ github.actor }}' bash /tmp/ztb-deploy.sh"
 
       # 旧的 20 行内联远端脚本已删除，逻辑搬到 deploy/deploy.sh
       # （可 bash -n、可本地直跑、无 YAML 嵌套）。

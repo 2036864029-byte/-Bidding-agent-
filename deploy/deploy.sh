@@ -66,7 +66,15 @@ printf '%s' "$SWR_PASSWORD" \
 # 只"拉到了镜像"不够：必须确认拉到的**就是这次 commit 的产物**，
 # 否则部署成功但版本不对，比失败更难查。
 log "2/5 拉取镜像"
-timeout "$T_PULL" docker pull "$IMAGE"
+# 把 pull 的输出留一份：里面的 `Digest: sha256:…` 是仓库侧的 manifest digest，
+# 比事后从 RepoDigests 里猜更可靠（说明见下面 DIGEST 的注释）。
+PULL_OUT="$(timeout "$T_PULL" docker pull "$IMAGE" 2>&1)" || {
+    printf '%s\n' "$PULL_OUT"
+    echo "docker pull 失败" >&2
+    exit 1
+}
+printf '%s\n' "$PULL_OUT"
+MANIFEST_DIGEST="$(printf '%s\n' "$PULL_OUT" | awk '/^Digest: /{print $2; exit}')"
 
 REVISION="$(docker image inspect "$IMAGE" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' 2>/dev/null || true)"
 if [ -z "$REVISION" ] || [ "$REVISION" = "<no value>" ]; then
@@ -78,6 +86,21 @@ if [ "$REVISION" != "$TARGET_SHA" ]; then
     exit 1
 fi
 echo "版本核对通过：$REVISION"
+
+# 不可变引用：tag 可能被别的构建覆盖，digest 不会。
+# 这里只用于**记录**（部署仍按 tag 拉，因为 compose 引用的是 ztb-api:latest）；
+# 需要精确回滚时用 `docker pull <repo>@sha256:…` 直接钉住字节。
+#
+# ⚠️ 不要用 `.RepoDigests[0]` 拼：同一 image id 可能带着多个名字（本机 tag 过的
+#    `ztb-api:latest` 也会混进去），取到 index 0 会得到 `ztb-api@sha256:…` 这种
+#    丢了仓库地址、没法用来 pull 的残废引用 —— 2026-11-29 实测踩到。
+#    正确做法是用 pull 输出里的 manifest digest + 从 IMAGE 里剥出来的仓库名拼。
+DIGEST="$(docker image inspect "$IMAGE" --format '{{if .RepoDigests}}{{index .RepoDigests 0}}{{end}}' 2>/dev/null || true)"
+IMAGE_ID="$(docker image inspect "$IMAGE" --format '{{.Id}}' 2>/dev/null || true)"
+if [ -n "$MANIFEST_DIGEST" ]; then
+    DIGEST="${IMAGE%:*}@${MANIFEST_DIGEST}"   # 例：<registry>/<ns>/<repo>@sha256:…
+fi
+[ -n "$DIGEST" ] || DIGEST="$IMAGE"           # 兜底：本地构建没有 digest 时退回 tag
 
 # compose 里写的是 image: ztb-api:latest，这里把刚拉下来的产物指过去
 docker tag "$IMAGE" ztb-api:latest
@@ -118,6 +141,30 @@ curl -fsS --connect-timeout "$T_CURL_CONNECT" --max-time "$T_CURL_MAX" \
     http://localhost:8000/health
 echo
 
+# ── 6. 写部署记录（追加一行 JSONL，永久可查）────────────────────────
+# 为什么记 digest 而不是只记 tag：tag 是可变的（谁都能 docker tag 覆盖），
+# digest 是内容寻址、不可伪造。回滚时用
+#   docker pull <repo>@sha256:...
+# 能精确回到"当时跑的那份字节"，不受 tag 被覆盖影响。
+# 写失败**不让部署失败**（记录是附加价值，不该因为磁盘/权限问题把好部署判死），
+# 但一定要在日志里喊出来，避免"以为记了其实没记"。
+record_deployment() {
+    local hist_file="$DEPLOY_DIR/DATA/deploy_history.jsonl"
+    if ! mkdir -p "$DEPLOY_DIR/DATA" 2>/dev/null; then
+        echo "警告：无法创建 $DEPLOY_DIR/DATA，跳过部署记录" >&2
+        return 0
+    fi
+    if printf '{"at":"%s","commit":"%s","tag":"%s","digest":"%s","image_id":"%s","actor":"%s"}\n' \
+        "$(date -Iseconds)" "$TARGET_SHA" "$IMAGE" "$DIGEST" "$IMAGE_ID" "${DEPLOY_ACTOR:-manual}" \
+        >> "$hist_file" 2>/dev/null; then
+        echo "部署记录已追加：$hist_file"
+    else
+        echo "警告：写部署记录失败（$hist_file），本次部署不受影响" >&2
+    fi
+}
+
 log "部署完成"
 echo "运行中镜像: $(docker inspect "$API_CONTAINER" --format '{{.Image}}')"
 echo "对应提交  : $REVISION"
+echo "不可变引用: $DIGEST"
+record_deployment
