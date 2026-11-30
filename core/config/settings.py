@@ -19,6 +19,9 @@ from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
 
+from .profiles import profile_int
+from .profiles import runtime_profile as _runtime_profile_name
+
 # 自动加载项目根目录的 .env（本模块位于 core/config/，上溯两级到项目根）
 _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _ENV_PATH = os.path.join(_PROJECT_ROOT, ".env")
@@ -76,6 +79,11 @@ def _vector_backend_from_env() -> str:
 @dataclass
 class Settings:
     """公共知识库全局配置，所有字段均可通过构造参数覆盖。"""
+
+    # 运行形态：local（默认，开发机/CI）| online（2C/3.3G 线上）。
+    # 只影响「与机器资源相关」的并发默认值（见 core/config/profiles.py）；
+    # 显式环境变量永远优先，且不得用 profile 分叉业务逻辑。
+    runtime_profile: str = field(default_factory=_runtime_profile_name)
 
     # ============================================================
     # Milvus 连接
@@ -294,7 +302,11 @@ class Settings:
         )
     )
     pdf_tiered_fast_max_workers: int = field(
-        default_factory=lambda: int(os.getenv("PDF_TIERED_FAST_MAX_WORKERS", "4"))
+        # 单份 PDF 的 Tier A 并行线程数（每 worker 打开一次文档）。
+        # 2 核机器上 4 个线程只会互相抢核，online 取 2。
+        default_factory=lambda: profile_int(
+            "PDF_TIERED_FAST_MAX_WORKERS", local=4, online=2
+        )
     )
     pdf_tiered_profile_max_workers: int = field(
         default_factory=lambda: int(
@@ -411,7 +423,12 @@ class Settings:
     # 控制，该字段从未被任何代码读取。
     # 批量 embedding 并发
     embedding_batch_size: int = 100
-    embedding_max_workers: int = 4
+    embedding_max_workers: int = field(
+        # 入库侧批量向量化线程；线上 2 核时没必要开 4 路。
+        default_factory=lambda: profile_int(
+            "EMBEDDING_MAX_WORKERS", local=4, online=2
+        )
+    )
 
     # ============================================================
     # 检索参数（P1-3：扩大候选池并放宽阈值，降低长尾问题漏召）
@@ -494,10 +511,14 @@ class Settings:
     # 容量（B10）：默认 8 时并发价格查询会在 8 排队 → 提到 32 与闸门（128）匹配
     # 的价格分支份额。上限仍受 mysql_pool_max 约束，两者需同步调整。
     query_pool_max_workers: int = field(
-        default_factory=lambda: int(os.getenv("QUERY_POOL_MAX_WORKERS", "32"))
+        default_factory=lambda: profile_int(
+            "QUERY_POOL_MAX_WORKERS", local=32, online=8
+        )
     )
     sql_pool_max_workers: int = field(
-        default_factory=lambda: int(os.getenv("SQL_POOL_MAX_WORKERS", "32"))
+        default_factory=lambda: profile_int(
+            "SQL_POOL_MAX_WORKERS", local=32, online=8
+        )
     )
 
     # ============================================================
@@ -510,7 +531,11 @@ class Settings:
     # 提到 128 起步；须配合 `chat_thread_limit`（线程池 ≥ 闸门）一起调。
     # 建议值按上游速率上限实测标定（见 scripts/load_test_chat.py）。
     max_inflight_requests: int = field(
-        default_factory=lambda: int(os.getenv("MAX_INFLIGHT_REQUESTS", "128"))
+        # local 128（开发/压测目标）；online 24——2 核 3.3G 上 128 个在飞只会把
+        # 请求堆在线程池外，真正能并行的是核数。
+        default_factory=lambda: profile_int(
+            "MAX_INFLIGHT_REQUESTS", local=128, online=24
+        )
     )
     inflight_wait_timeout_seconds: float = field(
         default_factory=lambda: float(os.getenv("INFLIGHT_WAIT_TIMEOUT_SECONDS", "5"))
@@ -518,7 +543,9 @@ class Settings:
     # C2：同步端点的 anyio 线程池上限（默认 40）。**必须 ≥ 闸门**——否则闸门放行的
     # 请求会先卡在线程池外，闸门调大反而看不出容量提升（B7）。
     chat_thread_limit: int = field(
-        default_factory=lambda: int(os.getenv("CHAT_THREAD_LIMIT", "128"))
+        default_factory=lambda: profile_int(
+            "CHAT_THREAD_LIMIT", local=128, online=32
+        )
     )
 
     # ============================================================
@@ -846,7 +873,19 @@ class Settings:
 
     # 任务队列（W4-3 队列解耦）：后台 worker 数（异步上传解析用）
     job_queue_workers: int = field(
-        default_factory=lambda: int(os.getenv("JOB_QUEUE_WORKERS", "2"))
+        # online 1：异步上传队列与解析进程池叠加时，2 个队列 worker 会同时占
+        # 解析池名额；2 核机器上取 1 更稳（单份解析耗时不变）。
+        default_factory=lambda: profile_int(
+            "JOB_QUEUE_WORKERS", local=2, online=1
+        )
+    )
+    # 上传解析进程池（core/jobs/cpu_pool.py）。与 CPU 核数强相关：
+    # 默认 8 是按 16 核开发机定的；线上 2 核取 2（单份解析速度不变，只决定
+    # 同时能解析几份）。每个 worker 解析过图片后会常驻约 96MB OCR 模型。
+    cpu_pool_workers: int = field(
+        default_factory=lambda: profile_int(
+            "CPU_POOL_WORKERS", local=8, online=2
+        )
     )
     # 任务**状态表**后端（B1 姊妹项）：memory（进程内，默认）| redis（多 worker 共享）。
     # 执行仍在提交到的那个 worker 上跑，跨进程共享的只是状态——否则多 worker 下

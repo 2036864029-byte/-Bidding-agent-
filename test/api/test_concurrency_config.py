@@ -78,12 +78,14 @@ def test_capacity_env_overrides_are_honored(monkeypatch, attr, env):
 
 
 def test_raised_defaults_match_batch2_targets(monkeypatch):
-    """B6/B10：默认值必须够 100 并发的目标，不能再停在旧的保守值。"""
+    """B6/B10：local 默认值必须够 100 并发的目标，不能再停在旧的保守值。"""
     from core.config.settings import Settings
 
     for env in ("MAX_INFLIGHT_REQUESTS", "CHAT_THREAD_LIMIT",
                 "QUERY_POOL_MAX_WORKERS", "SQL_POOL_MAX_WORKERS", "MYSQL_POOL_MAX"):
         monkeypatch.delenv(env, raising=False)
+    # 本用例锁的是 local（开发/CI）默认值；RUNTIME_PROFILE 不得被外部环境污染
+    monkeypatch.delenv("RUNTIME_PROFILE", raising=False)
     s = Settings()
 
     assert s.max_inflight_requests == 128
@@ -94,16 +96,34 @@ def test_raised_defaults_match_batch2_targets(monkeypatch):
 
 
 def test_cpu_pool_workers_default_raised(monkeypatch):
-    """B8：解析进程池默认 2 → 8（5~10 并发上传不再长时间排队）。"""
+    """B8：local 解析进程池默认 8（5~10 并发上传不再长时间排队）。"""
     import importlib
 
     monkeypatch.delenv("CPU_POOL_WORKERS", raising=False)
     monkeypatch.delenv("CPU_POOL_ENABLED", raising=False)
+    monkeypatch.delenv("RUNTIME_PROFILE", raising=False)
     cpu_pool = importlib.import_module("core.jobs.cpu_pool")
 
     pool = None
     try:
         pool = cpu_pool._get_pool()
         assert pool._max_workers == 8
+    finally:
+        cpu_pool.reset_cpu_pool()
+
+
+def test_cpu_pool_workers_follow_online_profile(monkeypatch):
+    """online 形态下解析池取 2（2 核机器，避免 8 个 OCR 模型常驻）。"""
+    import importlib
+
+    monkeypatch.delenv("CPU_POOL_WORKERS", raising=False)
+    monkeypatch.delenv("CPU_POOL_ENABLED", raising=False)
+    monkeypatch.setenv("RUNTIME_PROFILE", "online")
+    cpu_pool = importlib.import_module("core.jobs.cpu_pool")
+
+    pool = None
+    try:
+        pool = cpu_pool._get_pool()
+        assert pool._max_workers == 2
     finally:
         cpu_pool.reset_cpu_pool()

@@ -821,6 +821,25 @@ def create_app(
 app = create_app()
 
 
+def _log_concurrency(settings: Settings, workers: int) -> None:
+    """启动时打印生效的并发配置（排障时不用猜线上到底取了几）。"""
+    logger.info(
+        "运行形态 RUNTIME_PROFILE=%s | API_WORKERS=%d | 并发上限："
+        "inflight=%d chat_threads=%d job_queue=%d cpu_pool=%d "
+        "query_pool=%d sql_pool=%d embedding=%d pdf_fast=%d",
+        settings.runtime_profile,
+        workers,
+        settings.max_inflight_requests,
+        settings.chat_thread_limit,
+        settings.job_queue_workers,
+        settings.cpu_pool_workers,
+        settings.query_pool_max_workers,
+        settings.sql_pool_max_workers,
+        settings.embedding_max_workers,
+        settings.pdf_tiered_fast_max_workers,
+    )
+
+
 def _worker_app() -> FastAPI:
     """多 worker 模式的应用工厂（uvicorn ``factory=True`` 调用）。
 
@@ -832,6 +851,8 @@ def _worker_app() -> FastAPI:
     from core.observability.tracing import setup_tracing
 
     setup_tracing()
+    workers = max(1, int(os.getenv("API_WORKERS", "1")))
+    _log_concurrency(Settings(), workers)
     return create_app()
 
 
@@ -855,6 +876,7 @@ def main() -> None:
     # W0-7：先配置根 logger，再让 uvicorn 不接管日志（log_config=None），
     # 保证应用侧 INFO 埋点（分支耗时 / SQL profile / 检索埋点）在服务态落盘。
     setup_logging()
+    _log_concurrency(Settings(), workers)
     # E0-3：初始化 OTel 追踪（未配置 ENABLE_TRACING/密钥时 no-op）
     from core.observability.tracing import setup_tracing
 

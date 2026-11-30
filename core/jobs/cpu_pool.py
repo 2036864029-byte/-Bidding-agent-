@@ -27,6 +27,8 @@ import os
 from concurrent.futures import ProcessPoolExecutor
 from typing import Any, Optional
 
+from core.config.profiles import profile_int, runtime_profile
+
 logger = logging.getLogger(__name__)
 
 _pool: Optional[ProcessPoolExecutor] = None
@@ -36,14 +38,24 @@ def enabled() -> bool:
     return os.getenv("CPU_POOL_ENABLED", "true").lower() in {"1", "true", "yes"}
 
 
+def pool_workers() -> int:
+    """解析进程池大小：显式 `CPU_POOL_WORKERS` > profile（local 8 / online 2）。"""
+    return max(1, profile_int("CPU_POOL_WORKERS", local=8, online=2))
+
+
 def _get_pool() -> ProcessPoolExecutor:
     global _pool
     if _pool is None:
         # B8：默认 2 时 5 个并发上传只有 2 个在跑、其余排队（实测解析 5.2~10.3s）。
-        # 服务器 16 核，8 个解析进程无压力；再高要留意单进程内存（PyMuPDF 整本解析）。
-        workers = max(1, int(os.getenv("CPU_POOL_WORKERS", "8")))
+        # 但「8」是按 16 核开发机定的；线上 2 核 3.3G 取 2（RUNTIME_PROFILE=online）。
+        # 每个 worker 解析过图片后会常驻约 96MB OCR 模型，进程池不回收 worker。
+        workers = pool_workers()
         _pool = ProcessPoolExecutor(max_workers=workers)
-        logger.info("CPU_POOL 初始化: max_workers=%d", workers)
+        logger.info(
+            "CPU_POOL 初始化: max_workers=%d (RUNTIME_PROFILE=%s)",
+            workers,
+            runtime_profile(),
+        )
     return _pool
 
 
