@@ -142,6 +142,28 @@ def test_merged_router_tool_fallback_pre_rewrites():
     assert replaced.id == last_id
 
 
+def test_router_structured_output_off_skips_probe(monkeypatch):
+    """ROUTER_STRUCTURED_OUTPUT=off：构建期不探测，直接 Tool Calling。
+
+    背景：deepseek-chat 不支持 response_format，auto 模式会白打一次 400
+    （功能正常、仅日志噪音）；线上取 off 即可消除。
+    """
+    calls = {"probe": 0}
+
+    class _NoProbeLLM(_FakeToolFallbackLLM):
+        def with_structured_output(self, model):  # noqa: ARG002
+            calls["probe"] += 1
+            raise AssertionError("off 模式不应探测结构化输出")
+
+    monkeypatch.setenv("ROUTER_STRUCTURED_OUTPUT", "off")
+    node = build_router_node(_NoProbeLLM())
+
+    out = node({"messages": _history("招标方式有哪些？")})
+
+    assert calls["probe"] == 0
+    assert out["router_intent"] == "knowledge_qa"
+
+
 # ── 澄清式反问（Phase 3）：无法消解 → clarify ─────────────────
 
 

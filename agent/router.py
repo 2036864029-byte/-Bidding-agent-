@@ -225,26 +225,34 @@ def build_router_node(llm: BaseChatModel, *, registry: Optional[CapabilityRegist
     decision_model = build_decision_model([c.id for c in caps])
     # L0 前置：doc_qa 未启用时该规则自动失效（构建期算一次）
     doc_qa_enabled = any(c.id == "doc_qa" for c in caps)
-    # 预检测 structured_output 支持性
-    tool_fallback = False
-    try:
-        test_llm = llm.with_structured_output(decision_model)
-        test_llm.invoke("测试")
-    except Exception as e:
-        err = str(e).lower()
-        if any(k in err for k in ("response_format", "unavailable", "not supported")):
-            logger.info("Router: 使用 Tool Calling 回退")
-            tool_fallback = True
-
-    # 用 dict 包装可变状态（避免 nonlocal 问题）
-    state = {"tool_fallback": tool_fallback}
-    # Phase 3：澄清式反问开关（构建期捕获，测试可注入）
+    # 构建期读取一次：澄清开关 + 路由结构化输出模式
     try:
         from core.config.settings import Settings
 
-        clarify_enabled = Settings().clarify_enabled
-    except Exception:  # noqa: BLE001  配置不可用时按开启处理
+        _settings = Settings()
+        clarify_enabled = _settings.clarify_enabled
+        router_mode = (_settings.router_structured_output or "auto").strip().lower()
+    except Exception:  # noqa: BLE001  配置不可用时按开启/默认处理
         clarify_enabled = True
+        router_mode = "auto"
+
+    # 预检测 structured_output 支持性（off 直接跳过探测，避免白打一次 400）
+    tool_fallback = False
+    if router_mode in {"off", "false", "0", "never"}:
+        logger.info("Router: ROUTER_STRUCTURED_OUTPUT=off，直接使用 Tool Calling")
+        tool_fallback = True
+    elif router_mode not in {"on", "true", "1", "always"}:
+        try:
+            test_llm = llm.with_structured_output(decision_model)
+            test_llm.invoke("测试")
+        except Exception as e:
+            err = str(e).lower()
+            if any(k in err for k in ("response_format", "unavailable", "not supported")):
+                logger.info("Router: 使用 Tool Calling 回退")
+                tool_fallback = True
+
+    # 用 dict 包装可变状态（避免 nonlocal 问题）
+    state = {"tool_fallback": tool_fallback}
 
     def router_node(agent_state: AgentState) -> dict:
         messages = agent_state.get("messages", [])

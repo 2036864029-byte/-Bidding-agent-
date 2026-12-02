@@ -163,7 +163,10 @@ def test_async_upload_builds_doc_index(fake_doc_embeddings, monkeypatch):
     filestore.reset_store()
     client = _client()
 
-    r = client.post("/files/upload/async", files={"file": ("大.pdf", b"x", "application/pdf")})
+    r = client.post(
+        "/files/upload/async",
+        files={"file": ("大.pdf", b"%PDF-1.4 fake", "application/pdf")},
+    )
     fid, sid = r.json()["file_id"], r.json()["session_id"]
 
     done = _wait_done(client, fid, sid)

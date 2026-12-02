@@ -405,6 +405,62 @@ def _validate_upload_name(name: str, allowed_exts: set[str]) -> None:
         )
 
 
+# ── 上传内容魔数校验 ──────────────────────────────────────────────
+# 扩展名白名单只能防「不认识的后缀」，防不住「把 zip/可执行文件改名成 .png」。
+# 这里对二进制文档类型校验文件头：错误内容在入口就被挡掉，不必让
+# PyMuPDF/OpenCV 去解析、也避免它们在不匹配内容上浪费 CPU。
+# 文本类（.txt/.md/.csv）没有魔数，不校验。
+
+def _is_pdf(data: bytes) -> bool:
+    # PDF 规范允许 %PDF 出现在前 1024 字节内（前面可能有 BOM/垃圾字节）
+    return b"%PDF" in data[:1024]
+
+
+def _is_png(data: bytes) -> bool:
+    return data.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def _is_jpeg(data: bytes) -> bool:
+    return data.startswith(b"\xff\xd8\xff")
+
+
+def _is_bmp(data: bytes) -> bool:
+    return data.startswith(b"BM")
+
+
+def _is_tiff(data: bytes) -> bool:
+    return data.startswith((b"II*\x00", b"MM\x00*"))
+
+
+def _is_webp(data: bytes) -> bool:
+    return data.startswith(b"RIFF") and data[8:12] == b"WEBP"
+
+
+_MAGIC_CHECKS = {
+    ".pdf": _is_pdf,
+    ".png": _is_png,
+    ".jpg": _is_jpeg,
+    ".jpeg": _is_jpeg,
+    ".bmp": _is_bmp,
+    ".tif": _is_tiff,
+    ".tiff": _is_tiff,
+    ".webp": _is_webp,
+}
+
+
+def _validate_upload_content(name: str, data: bytes) -> None:
+    """拒绝「扩展名与文件头不符」的上传（防伪装二进制进入解析器）。"""
+    ext = Path(name).suffix.lower()
+    check = _MAGIC_CHECKS.get(ext)
+    if check is None:
+        return
+    if not check(data):
+        raise HTTPException(
+            status_code=400,
+            detail=f"文件内容与扩展名不符（{ext}），请确认文件类型后重试",
+        )
+
+
 async def _read_upload_limited(file: UploadFile, max_bytes: int) -> bytes:
     """分块读取上传内容，超限即中断——避免整文件读入内存（审计 A7/D 类）。"""
     chunks: list[bytes] = []
@@ -552,6 +608,7 @@ def create_app(
         max_bytes, allowed_exts = _upload_limits()
         _validate_upload_name(name, allowed_exts)
         data = await _read_upload_limited(file, max_bytes)
+        _validate_upload_content(name, data)
         try:
             # W0-11 + 解析隔离：先放**工作线程**避免阻塞事件循环，再放**独立进程**
             # 避免解析抢主进程 GIL（见 _parse_upload / core.jobs.cpu_pool）
@@ -613,6 +670,7 @@ def create_app(
         max_bytes, allowed_exts = _upload_limits()
         _validate_upload_name(name, allowed_exts)
         data = await _read_upload_limited(file, max_bytes)
+        _validate_upload_content(name, data)
 
         def _parse_and_store() -> dict:
             """worker 内执行：解析 → 存 filestore（file_id = 当前任务 id）。

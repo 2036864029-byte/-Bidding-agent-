@@ -111,7 +111,7 @@ def test_upload_returns_diagnostics(monkeypatch):
     client, _ = _client()
 
     body = client.post(
-        "/files/upload", files={"file": ("x.png", b"\x89PNG", "image/png")}
+        "/files/upload", files={"file": ("x.png", b"\x89PNG\r\n\x1a\n", "image/png")}
     ).json()
 
     assert body["diagnostics"]["parsed_irs"] == 1
@@ -130,7 +130,7 @@ def test_upload_failure_detail_carries_ocr_reason(monkeypatch):
     client, _ = _client()
 
     r = client.post(
-        "/files/upload", files={"file": ("x.png", b"\x89PNG", "image/png")}
+        "/files/upload", files={"file": ("x.png", b"\x89PNG\r\n\x1a\n", "image/png")}
     )
 
     assert r.status_code == 400
@@ -150,6 +150,34 @@ def test_upload_rejects_unsupported_extension():
 
     assert r.status_code == 400
     assert "不支持的文件类型" in r.json()["detail"]
+
+
+def test_upload_rejects_content_extension_mismatch():
+    """加固：扩展名是图片但内容不是 → 入口 400，不交给解析器。"""
+    filestore.reset_store()
+    client, _ = _client()
+
+    r = client.post(
+        "/files/upload",
+        files={"file": ("fake.png", b"not an image at all", "image/png")},
+    )
+
+    assert r.status_code == 400
+    assert "文件内容与扩展名不符" in r.json()["detail"]
+
+
+def test_upload_rejects_zip_masquerading_as_pdf():
+    """加固：zip 改名成 .pdf 不得进入 PyMuPDF。"""
+    filestore.reset_store()
+    client, _ = _client()
+
+    r = client.post(
+        "/files/upload",
+        files={"file": ("evil.pdf", b"PK\x03\x04fake zip", "application/pdf")},
+    )
+
+    assert r.status_code == 400
+    assert "文件内容与扩展名不符" in r.json()["detail"]
 
 
 def test_upload_rejects_oversize(monkeypatch):
@@ -354,7 +382,7 @@ def _upload(client: TestClient, monkeypatch, markdown: str, chunk_count: int, na
                          "markdown": markdown, "preview": markdown[:40],
                          "chunk_count": chunk_count},
     )
-    r = client.post("/files/upload", files={"file": (name, b"x", "application/pdf")})
+    r = client.post("/files/upload", files={"file": (name, b"%PDF-1.4 fake", "application/pdf")})
     assert r.status_code == 200
     return r.json()
 

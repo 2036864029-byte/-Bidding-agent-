@@ -201,6 +201,16 @@ class Settings:
         )
     )
     llm_temperature: float = 0.0
+    # 路由是否尝试结构化输出（response_format）：
+    #   auto（默认）——构建期探测一次；不支持则回退 Tool Calling。deepseek-chat
+    #     会因此白打一次 400（功能正常，仅日志噪音）。
+    #   off —— 直接走 Tool Calling（已知模型不支持时用，消除启动期 400）。
+    #   on  —— 强制结构化输出（仅用于确实支持该能力的模型）。
+    router_structured_output: str = field(
+        default_factory=lambda: os.getenv(
+            "ROUTER_STRUCTURED_OUTPUT", "auto"
+        ).strip().lower()
+    )
 
     # ============================================================
     # MinerU 解析
