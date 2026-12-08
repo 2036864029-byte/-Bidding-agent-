@@ -212,8 +212,7 @@ zhaotoubiao_demo/
 ├── public_kb/              # 公共知识库 RAG 引擎
 ├── cloud_sync/             # 云端数据同步包（Milvus + Redis 迁移，见 §3.4）
 ├── test/                   # 工具脚本与测试集合（见 §3.5，历史诊断脚本见 test/legacy/）
-├── scripts/                # 评估与运维脚本（含 scripts/archive/ 归档区）
-├── archive/                # 归档区：migrate_milvus_cloud.py、rebuild_and_verify.py
+├── scripts/                # 评估与运维脚本（含 scripts/archive/ 归档区；gen_test_sets.py 在此）
 ├── milvus/                 # Milvus Docker 部署
 ├── docker/mysql/           # 本地 MySQL Docker 部署（可选）
 ├── DATA/                   # 原始数据与中间产物（raw_data / sample_data）
@@ -222,17 +221,16 @@ zhaotoubiao_demo/
 ├── new_pdfs/               # 新增待入库 PDF
 ├── raw_tables/             # MySQL 非空表 CSV 数据导出（历史诊断产物）
 ├── test_report/            # 三大核心评测 / 引用溯源评测输出（metrics.json、evaluation_report 等）
-├── docs/                   # 项目文档（架构、审计、评测、迁移报告等 30+ 篇）
+├── docs/                   # 项目文档（架构、审计、评测、迁移报告等 30+ 篇；组件工作机制.md 在此）
 ├── .env                    # 环境变量配置
 ├── .gitignore              # Git 忽略规则（内容待补充，见 TD-05）
 ├── requirements.txt        # Python 依赖清单
-├── generate_test_sets.py   # 测试集生成器（三套业务测试集 + text2sql）
-├── testset_company_info.jsonl / testset_company_penalty.jsonl / testset_bid_project.jsonl / testset_knowledge.jsonl
-├── text2sql_dataset.jsonl  # text2sql 评测数据集（旧评测管线已归档至 scripts/archive/）
-└── 组件工作机制.md          # 组件工作机制说明文档
+└── testset_company_info.jsonl / testset_company_penalty.jsonl / testset_bid_project.jsonl / testset_knowledge.jsonl
 ```
 
-> **说明（2026-08-15 结构审计后）**：历史遗留的一次性脚本（`migrate_milvus_cloud.py`、`rebuild_and_verify.py`、CSV→MySQL 迁移步骤、早期诊断脚本等）已分别归档至 `archive/`、`scripts/archive/` 与 `test/legacy/`，保留历史参考但不参与当前工作流。
+> **说明（2026-12-08 结构治理）**：根目录 `archive/` 已删除（`migrate_milvus_cloud.py`、
+> `rebuild_and_verify.py` 由 Git 历史存档）；`generate_test_sets.py` 已移入 `scripts/gen_test_sets.py`；
+> `组件工作机制.md` 已移入 `docs/`。历史脚本仍分别保留在 `scripts/archive/` 与 `test/legacy/`。
 
 ### 3.2 `agent/` — LangGraph Agent 骨架
 
@@ -375,7 +373,8 @@ python -m cloud_sync full          # 全量同步（Milvus + Redis）
 python -m cloud_sync incremental   # 增量同步（水位线对比）
 python -m cloud_sync verify        # 一致性校验
 python -m cloud_sync schema        # 仅同步 Milvus schema/索引
-python archive/migrate_milvus_cloud.py  # 一次性全量迁移（已归档，功能已被 cloud_sync 覆盖）
+# 历史：archive/migrate_milvus_cloud.py（一次性全量迁移）已于 2026-12-08 删除，
+# 功能等价于 `python -m cloud_sync full`
 ```
 
 | 属性 | 值 |
@@ -920,9 +919,7 @@ pip install -r requirements.txt
 python -m cloud_sync full
 python -m cloud_sync verify
 
-# 一次性迁移本地 Milvus → 云端（已归档，等价于 python -m cloud_sync full）
-python archive/migrate_milvus_cloud.py
-python archive/migrate_milvus_cloud.py --verify-only
+# 一次性迁移脚本 archive/migrate_milvus_cloud.py 已删除（2026-12-08），等价于 python -m cloud_sync full
 ```
 
 **关键注意事项**（摘自可行性报告）：

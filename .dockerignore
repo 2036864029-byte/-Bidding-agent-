@@ -16,7 +16,6 @@ milvus/
 
 # 开发/评测/部署辅助（运行时包不得 import eval*，守卫见
 # test/core/test_dependency_isolation.py）
-archive/
 docs/
 eval/
 evals/

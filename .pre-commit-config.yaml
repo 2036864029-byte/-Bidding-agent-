@@ -35,7 +35,7 @@ repos:
         # 必须与 pyproject 的 `extend-exclude` 对齐：pre-commit 是**显式传文件路径**，
         # 会绕过 ruff 自己的目录排除 —— 实测 `test/legacy/`（刻意排除的历史脚本）
         # 被 files 正则匹配到、又被显式传入，于是报出 2 条永远不会修的错。
-        exclude: ^(test/legacy|archive|scripts/archive|docs)/
+        exclude: ^(test/legacy|scripts/archive|docs)/
 
       # 契约测试是秒级的（~5s），值得放提交前 ——
       # 契约漂移（前后端 reply_type / 出口协议 / 列 key）越早发现越好改。

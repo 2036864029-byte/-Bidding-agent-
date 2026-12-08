@@ -707,7 +707,7 @@ class RouterDecision(BaseModel):
 | **本次测评报告** | [test_report/evaluation_report.md](../test_report/evaluation_report.md) |
 | **public_kb 双向量 + BM25 + 精排方案** | [milvus_rebuild_feasibility_plan.md](./milvus_rebuild_feasibility_plan.md) |
 | **3 本政策 PDF 原文** | [DATA/raw_data/](../DATA/raw_data/) |
-| **1500 条测试集生成脚本** | [generate_test_sets.py](../generate_test_sets.py) |
+| **1500 条测试集生成脚本** | [scripts/gen_test_sets.py](../scripts/gen_test_sets.py) |
 
 ---
 

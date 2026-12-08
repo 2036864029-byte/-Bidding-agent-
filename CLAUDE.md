@@ -135,9 +135,11 @@ The `test/` directory contains both diagnostic scripts and pytest-compatible tes
 - `test/_diag_common.py` — shared MySQL connection helper for the active diag scripts
 
 **Archived one-off scripts**（历史数据准备/迁移工具，冻结保留）:
-- `archive/` — migrate_milvus_cloud.py, rebuild_and_verify.py
 - `scripts/archive/` — run_evaluation.py, generate_report.py, csv_to_mysql.py
 - `test/legacy/` — _step* 迁移步骤、scan_tables / inspect_price_dbs / export_samples 等数据诊断工具
+
+> 根目录曾有一个 `archive/`（migrate_milvus_cloud.py、rebuild_and_verify.py），
+> 已于 2026-12-08 删除 —— 废弃代码由 Git 历史存档，不再留在工作树里。
 
 **Pytest-compatible tests** (hermetic by default — no live DB/LLM needed):
 - `test/_support/` — 测试共用基建：`hermetic.py`（网络闸门）+ `fakes.py`（假件），见上方「测试分层的写法约定」

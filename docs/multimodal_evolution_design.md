@@ -5,7 +5,7 @@
 > - [three_core_modules_design_and_feasibility.md](./three_core_modules_design_and_feasibility.md)（三核精细化设计）
 > - [deep_agents_integration_design.md](./deep_agents_integration_design.md)（质量把关 Critic 模式）
 > - [citation_schema.md](./citation_schema.md)（引用溯源数据规范）
-> - [component_working_mechanism.md](../组件工作机制.md)（组件工作机制图解）
+> - [component_working_mechanism.md](./组件工作机制.md)（组件工作机制图解）
 >
 > 评估对象：在现有文本型架构基础上引入"图像识别/OCR"能力的最优集成方案
 > 评估时间：2026-08-24
@@ -849,7 +849,7 @@ RuleCheck("R9_图片回溯",
 
 ### 8.2 与"五项核心优化点"的兼容性
 
-参考 [组件工作机制.md](../组件工作机制.md) §2 的五项核心优化点：
+参考 [组件工作机制.md](./组件工作机制.md) §2 的五项核心优化点：
 
 | 优化点 | 多模态引入后的影响 | 是否冲突 |
 |--------|------------------|---------|

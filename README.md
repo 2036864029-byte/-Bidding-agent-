@@ -165,7 +165,6 @@ python test/explain_sql.py --db ztb_clean --sql "<SQL>"
 │   └── mysql/              # MySQL 容器配置（init/01-schema.sql 是建表脚本）
 ├── milvus/                 # Milvus docker-compose（volumes/ 数据不入仓）
 ├── docs/                   # 项目文档、审计报告
-├── archive/                # 历史数据迁移工具（冻结保留）
 ├── requirements.txt
 ├── .env.example            # 环境变量模板
 ├── .gitignore
