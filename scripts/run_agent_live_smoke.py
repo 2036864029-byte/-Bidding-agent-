@@ -172,7 +172,7 @@ def main() -> int:
     project_number, company = _sample_from_db()
     print(f"sample project_number={project_number!r} company={company!r}\n", flush=True)
 
-    from agent import AgentGraph
+    from orchestration.app import AgentGraph
 
     t0 = time.time()
     agent = AgentGraph()

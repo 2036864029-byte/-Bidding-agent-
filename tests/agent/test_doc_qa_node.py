@@ -5,8 +5,8 @@ from __future__ import annotations
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 import agent.nodes.doc_qa as doc_qa
-from agent import AgentGraph
 from agent.nodes.doc_qa import DOC_CONTEXT_MARKER, extract_doc_context, node_doc_qa
+from orchestration.app import AgentGraph
 
 
 def _context_state(question="帮我分析这份标书", name="标书.pdf", body="第一章 采购需求与技术要求。"):

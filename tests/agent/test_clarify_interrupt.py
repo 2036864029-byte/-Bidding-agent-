@@ -18,9 +18,9 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, StateGraph
 from langgraph.types import Command
 
-from agent.graph import AgentGraph
 from agent.nodes.clarify import CLARIFY_ANSWER, CLARIFY_EMPTY_ANSWER, node_clarify
 from agent.state import AgentState
+from orchestration.app import AgentGraph
 
 
 def _build_mini_graph():

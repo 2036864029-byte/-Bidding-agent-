@@ -76,7 +76,7 @@ def run_knowledge_qa() -> None:
     print("\n" + "=" * 70)
     print("  [1] knowledge_qa 端到端: '招标方式有哪些？'")
     print("=" * 70)
-    from agent.graph import AgentGraph
+    from orchestration.app import AgentGraph
 
     agent = AgentGraph()
     result = agent.invoke("招标方式有哪些？")
@@ -97,7 +97,7 @@ def run_price_inquiry() -> None:
     print("\n" + "=" * 70)
     print("  [2] price_inquiry 端到端: '查询安徽海纳信息科技有限公司的中标历史'")
     print("=" * 70)
-    from agent.graph import AgentGraph
+    from orchestration.app import AgentGraph
 
     agent = AgentGraph()
     result = agent.invoke("查询安徽海纳信息科技有限公司的中标历史")

@@ -73,8 +73,8 @@ def main() -> int:
         return 0
 
     # graph 在线
-    from agent import AgentGraph
     from evals.runners.multiturn import run_multiturn
+    from orchestration.app import AgentGraph
 
     agent = AgentGraph(checkpointer_backend="memory")
     res = run_multiturn(samples, agent, workers=args.workers, out_dir=args.out)
