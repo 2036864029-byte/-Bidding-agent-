@@ -709,6 +709,16 @@ docker run --rm ztb-smoke python -c "import core, agent.graph, orchestration.sup
 | `agent ↔ api` | `api/server.py:31` → `agent.AgentGraph` | `agent/__main__.py:18` → `api.cli` |
 | `core ↔ public_kb` | `public_kb` → `core`（多处） | `core/jobs/cpu_pool.py:87` → `public_kb.ingestion.parse_tool` |
 
+> **2026-12-08 更新**：前两组已解决 —— `agent ↔ orchestration` 见 PR #2
+> （组合根迁至 `orchestration/app.py`），`core ↔ public_kb` 见 PR #3
+> （上传解析 worker 迁至 `api/upload_worker.py`，core 依赖归零）。
+> `agent ↔ api` 保留为**窄例外**（`python -m agent` 入口薄转发，非设计耦合）。
+> 守卫：`tests/core/test_dependency_direction.py`。详见
+> `break_agent_orchestration_cycle_plan_20261208.md` §13。
+>
+> 下文 §8.3 的"修法"保留为**当时的方案记录**；其中"协议注入"一项经实测有坑
+> （Windows spawn 子进程注册表为空 → 静默失效），实际改用"搬 worker"。见 §8.4 与断环计划 §8.2。
+
 **修法（按优先级）**：
 
 1. **`core ↔ public_kb`（必须先修）**：`core` 是平台层，不能依赖业务引擎。

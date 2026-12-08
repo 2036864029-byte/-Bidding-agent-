@@ -1,18 +1,23 @@
-"""包级依赖方向守卫（2026-12-08 断环，原 agent→orchestration 反向依赖）。
+"""包级依赖方向守卫（2026-12-08 断环：agent↔orchestration、core→public_kb）。
 
 背景
 ----
-`agent/graph.py` 曾为了 single↔supervisor 模式分发而反向 import `orchestration`，
-形成**真实的双向依赖**。2026-12-08 把组合根（`build_agent_graph` + `AgentGraph`）
-搬到 `orchestration/app.py`，反向边删除。
+1. `agent/graph.py` 曾为了 single↔supervisor 模式分发而反向 import `orchestration`，
+   形成**真实的双向依赖**。2026-12-08 把组合根（`build_agent_graph` + `AgentGraph`）
+   搬到 `orchestration/app.py`，反向边删除。
+2. `core/jobs/cpu_pool.py` 曾把上传解析 worker（`parse_file_worker`）放在平台层，
+   函数体内 import `public_kb.ingestion.parse_tool` → `core → public_kb` 反向依赖。
+   2026-12-08 把该 worker 迁到 `api/upload_worker.py`（唯一调用方所在层），core 归零。
 
 本文件把"依赖方向"从文档约定变成**会红的测试**（与 `test_legacy_path_allowlist.py`、
 `test_no_reverse_dep.py` 同一套路）。
 
-期望的依赖方向（单向链，不可回退）::
+期望的依赖方向（单向，不可回退）::
 
     core ← public_kb ← agent ← orchestration ← api
-              ↑ price_engine ┘
+      ↑        ↑                     ↑            │
+      └ price_engine ────────────────┘            │
+    （api 另可直连 public_kb：上传解析的进程池适配器在 api/upload_worker.py）
 
 判据
 ----
@@ -48,23 +53,20 @@ PACKAGES = (
 #: 允许的包级依赖边（source -> 允许的目标包集合）。
 #: 新增边必须改这里并说明理由 —— 这就是本守卫的"显式决策点"。
 ALLOWED_EDGES: dict[str, set[str]] = {
-    "core": set(),  # 平台层：零业务依赖（唯一例外见 NARROW_EXCEPTIONS）
+    "core": set(),  # 平台层：零业务依赖（2026-12-08 起彻底为零，无例外）
     "public_kb": {"core"},
     "price_engine": {"core"},
     # 2026-12-08：从 agent 的允许边里删掉 orchestration（断环成果，勿加回）
     "agent": {"core", "public_kb", "price_engine"},
     "orchestration": {"core", "agent"},
     "channels": {"core"},
-    "api": {"core", "agent", "channels", "orchestration", "price_engine"},
+    # api 直连 public_kb：上传解析走共享解析工具（适配器在 api/upload_worker.py）
+    "api": {"core", "agent", "channels", "orchestration", "price_engine", "public_kb"},
     "evals": {"core", "agent", "orchestration", "public_kb"},
 }
 
 #: 窄例外：只放行「某个文件 → 某个包」。整包放行会失去守卫意义。
 NARROW_EXCEPTIONS: dict[tuple[str, str], str] = {
-    ("core/jobs/cpu_pool.py", "public_kb"): (
-        "进程池解析 worker：必须是可 pickle 的顶层函数，函数体内懒 import 共享解析工具"
-        "（public_kb.ingestion.parse_tool 是 doc_qa/api 共用的工具，不是 RAG 私有步骤）"
-    ),
     ("agent/__main__.py", "api"): "`python -m agent` 的薄转发入口（CLI 实现在 api.cli）",
 }
 
