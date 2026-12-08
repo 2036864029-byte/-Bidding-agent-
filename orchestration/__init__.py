@@ -11,6 +11,7 @@ Supervisor 主图把 Step 1 的 compiled subgraph（knowledge_qa / price_inquiry
     public_kb 内部（布局守卫，见 test/core/test_no_reverse_dep.py）。
 """
 
+from .app import AgentGraph, build_agent_graph
 from .handoff import HandoffMeta, build_sub_question
 from .main_graph import SupervisorState, build_supervisor_graph
 from .registry_wiring import agent_ids, resolve_agent_nodes
@@ -24,6 +25,9 @@ from .supervisor import (
 )
 
 __all__ = [
+    # 应用级门面（2026-12-08 断环：原 agent.graph.AgentGraph 迁至 orchestration.app）
+    "AgentGraph",
+    "build_agent_graph",
     "HandoffMeta",
     "build_sub_question",
     "agent_ids",

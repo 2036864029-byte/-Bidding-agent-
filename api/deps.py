@@ -15,9 +15,9 @@ import os
 import threading
 from typing import Optional
 
-from agent import AgentGraph
 from core.config.settings import Settings
 from core.session import get_session_registry
+from orchestration.app import AgentGraph
 
 logger = logging.getLogger(__name__)
 

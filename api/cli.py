@@ -22,10 +22,10 @@ _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
-from agent import AgentGraph
 from core.observability.logging import setup_logging
 from core.protocol.renderers.cli import render_reply
 from core.protocol.reply import to_reply
+from orchestration.app import AgentGraph
 
 __all__ = ["main", "run_single", "run_interactive", "setup_logging"]
 

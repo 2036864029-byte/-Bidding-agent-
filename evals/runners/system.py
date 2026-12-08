@@ -28,8 +28,8 @@ def run_system_eval(cases: Sequence[dict], *, workers: int = 4, out_dir: Path) -
         workers: 并发（AgentGraph 为 I/O 主导）。
         out_dir: 产物目录（summary.json / report.md / metrics.prom）。
     """
-    from agent import AgentGraph
     from core.observability import metrics
+    from orchestration.app import AgentGraph
 
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

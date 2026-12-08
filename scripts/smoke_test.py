@@ -1,5 +1,8 @@
 """Minimal smoke test: run 2 sample questions through the live agent."""
-import sys, time, traceback
+import sys
+import time
+import traceback
+
 sys.path.insert(0, "D:/DEMO/zhaotoubiao_demo")
 
 questions = [
@@ -8,7 +11,7 @@ questions = [
 ]
 
 def main():
-    from agent import AgentGraph
+    from orchestration.app import AgentGraph
     print("Initializing AgentGraph...", flush=True)
     t0 = time.time()
     try:

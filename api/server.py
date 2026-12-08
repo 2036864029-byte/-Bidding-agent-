@@ -28,7 +28,7 @@ from fastapi import File as FileParam
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
-from agent import AgentGraph, doc_context
+from agent import doc_context
 from core import filestore
 from core.concurrency.limits import InflightGate, get_inflight_gate
 from core.config.settings import Settings
@@ -47,6 +47,7 @@ from core.protocol.renderers.api import reply_to_response
 from core.protocol.reply import to_reply
 from core.session import get_session_registry
 from core.streaming.sink import StreamSink, set_active_sink
+from orchestration.app import AgentGraph
 
 from .deps import get_agent
 from .feishu_oauth import router as feishu_router

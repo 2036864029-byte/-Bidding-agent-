@@ -182,7 +182,7 @@ def _get_eval_agent():
     """graph 模式用的 AgentGraph 单例（memory 检查点：不落盘、不写 sqlite）。"""
     global _eval_agent
     if _eval_agent is None:
-        from agent import AgentGraph
+        from orchestration.app import AgentGraph
 
         _eval_agent = AgentGraph(checkpointer_backend="memory")
     return _eval_agent
@@ -247,8 +247,8 @@ def _run_one(case: dict) -> dict:
     """单题跑 deep_agent（生产节点路径），收 data.trace + 答案（每个 worker 独立建 llm/tools）。"""
     from langchain_core.messages import HumanMessage, SystemMessage
 
-    from agent.nodes.doc_qa import DOC_CONTEXT_MARKER
     from agent.nodes.deep_agent import _default_tools, build_deep_agent_node
+    from agent.nodes.doc_qa import DOC_CONTEXT_MARKER
     from core.config.settings import Settings
     from core.llm.registry import create_llm_for_slot
 

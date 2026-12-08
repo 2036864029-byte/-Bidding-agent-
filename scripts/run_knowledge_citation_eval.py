@@ -51,8 +51,9 @@ class _AssociationChecker:
     """用 Milvus 回表校验引用与实体的关联正确性。"""
 
     def __init__(self, collection_name: str) -> None:
-        from core.config.settings import Settings
         from pymilvus import MilvusClient
+
+        from core.config.settings import Settings
 
         settings = Settings()
         uri = f"http://{settings.milvus_host}:{settings.milvus_port}"
@@ -292,7 +293,7 @@ def main() -> None:
     print(f"total cases={len(cases)}  already done={len(done_ids)}  "
           f"todo={len(todo)}", flush=True)
 
-    from agent import AgentGraph
+    from orchestration.app import AgentGraph
 
     print("Initializing AgentGraph...", flush=True)
     t0 = time.time()

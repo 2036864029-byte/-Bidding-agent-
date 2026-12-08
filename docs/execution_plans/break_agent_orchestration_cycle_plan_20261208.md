@@ -466,3 +466,66 @@ def parse_file_worker(data: bytes, name: str) -> dict:   # 父进程提交，子
 | P4-1 packaging（`[build-system]`） | 独立排期，收益是"任意 CWD 可 import"+mypy 全量 |
 | P4-2 `src/` 收口 | 收益最低、代价最高，建议长期搁置 |
 | `DATA/` 真改名 | 需一次停机窗口，三处同改（见结构治理计划 §7.3）|
+
+---
+
+## 13. 执行记录（2026-12-08，分支 `refactor/break-agent-orchestration-cycle`）
+
+**已按本计划执行完毕**，基线 `6e7a50c`（PR #1 合并后的 main，backend 门禁绿）。
+
+| commit | 内容 |
+|---|---|
+| `ecafac9` | 本计划文档 |
+| 见下一条 | 断环实现 + 守卫（一次性提交，符合 §10） |
+
+### 13.1 四道验证结果
+
+| 验证 | 命令 | 结果 |
+|---|---|---|
+| ① 边已断 | `import agent, agent.graph` 后检查 `sys.modules` | **False**（`orchestration` 未被拉起）✅ |
+| ② 行为不变 | `AgentGraph()._mode` / `AGENT_MODE=single` / 包级与模块级同类 | `supervisor` / `single` / `True` ✅ |
+| ③ 全门禁 | `local_ci.py lint test contract` + `pytest.exe` | 全绿（lint 1.5s / test 215s / contract 19s），`pytest.exe` exit 0 ✅ |
+| ④ 旧入口 | `from agent import AgentGraph` / `import api.*` / `python -m agent --help` | ImportError（消息指向 orchestration）/ ok / 正常 ✅ |
+
+### 13.2 计划外的三个发现（均已处理）
+
+1. **`_interrupt_payload` 必须一并搬**：它不是 import 来的符号，而是同模块函数（`graph.py:63`），
+   本计划的 import 分析**覆盖不到它**；实际只有 `AgentGraph.invoke` 用它。
+   处理：随类一起搬进 `orchestration/app.py`；搬后 `agent/graph.py` 的 `Sequence` import 也随之失效（已删）。
+2. **E501 棘轮 +1（133→134）**：根因是 **ruff 的 E501 按显示宽度算，CJK 字符算 2 列**
+   （我新增的一行 91 个 `len()` 字符 = 104 列）。已断行修掉，棘轮回到基线 133，**未刷基线**。
+3. **守卫自身有一个静默漏洞（变异测试暴露）**：初版 `except SyntaxError: return []` 会让
+   **带 BOM / 语法错误的文件在扫描中彻底隐形** —— 用 PowerShell `Set-Content -Encoding utf8`
+   写的违规文件就这样被漏报。已改为 `utf-8-sig` 读取 + 解析失败**响亮抛错**，
+   并用带 BOM 的违规文件复验通过。
+
+### 13.3 守卫落地情况
+
+`tests/core/test_dependency_direction.py`（4 项，全绿）：
+
+- `test_package_dependencies_follow_allowed_edges`：矩阵按**实测边集**填写（未凭记忆），
+  `agent` 的允许边已剔除 `orchestration`
+- `test_agent_does_not_import_orchestration`：显式锚定断环成果
+- `test_agent_package_does_not_reexport_agent_graph`：防"为兼容加回 re-export"
+- `test_orchestration_exposes_agent_graph`：确保替代入口真的可用
+
+**变异测试**（手动，未入库）：往 `agent/` 放一个 `from orchestration import AgentGraph`
+的文件 → 守卫立刻报出 `agent → orchestration`；删除后恢复绿。⇒ 守卫不是空转。
+
+**未采用的方案**：计划 §7.1 原打算把 `agent.graph.AgentGraph` 登记进
+`test_legacy_path_allowlist.py`，实际会撞它 `len(_SHELL_FILES) >= len(REMOVED_SHELLS)`
+的不变量（18 vs 18），故改用上面的运行时金丝雀（计划 §2.3 已预判）。
+
+### 13.4 最终边集（扫描实测，供后来者核对）
+
+```
+core           -> public_kb（仅 core/jobs/cpu_pool.py，窄例外）
+public_kb      -> core
+price_engine   -> core
+agent          -> core, public_kb, price_engine, api（仅 __main__.py，窄例外）
+orchestration  -> core, agent
+channels       -> core
+api            -> core, agent, channels, orchestration, price_engine
+evals          -> core, agent, orchestration, public_kb
+```
+

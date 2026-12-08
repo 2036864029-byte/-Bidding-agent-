@@ -84,7 +84,7 @@ def main() -> None:
 
     print(f"total cases={len(cases)}  already done={len(done_ids)}  todo={len(todo)}", flush=True)
 
-    from agent import AgentGraph
+    from orchestration.app import AgentGraph
 
     print("Initializing AgentGraph...", flush=True)
     t0 = time.time()
