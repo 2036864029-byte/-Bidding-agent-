@@ -72,6 +72,13 @@ raw_policy/
 raw_tables/
 cloud_sync/
 *.jsonl
+# ⚠️ 教训（2026-12-08）：`eval/` 下 4 个人工标注 jsonl（router_candidates /
+# router_review / price_golden_candidates / price_golden_review）被上面这行**静默忽略**，
+# `git status` 毫无提示 —— 人工复核的劳动成果无声消失。
+# 规则：**评测金标/标注资产必须入库**，按目录白名单放行；原始抓取数据继续被 `*.jsonl` 挡住。
+# 新增数据集目录时，必须同时在这里加白名单，否则等于没入库。
+!eval/**/*.jsonl
+!evals/**/*.jsonl
 # 例外：评测金标集必须版本化（见 docs/plan1/评测与可观测性/）
 !DATA/eval_rag/*.jsonl
 # 例外：多轮对话金标集必须版本化（2026-09-16，见 docs/plan1/多轮对话优化执行方案_20260916.md）
