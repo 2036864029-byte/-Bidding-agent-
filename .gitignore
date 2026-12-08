@@ -77,7 +77,7 @@ cloud_sync/
 # `git status` 毫无提示 —— 人工复核的劳动成果无声消失。
 # 规则：**评测金标/标注资产必须入库**，按目录白名单放行；原始抓取数据继续被 `*.jsonl` 挡住。
 # 新增数据集目录时，必须同时在这里加白名单，否则等于没入库。
-!eval/**/*.jsonl
+# （2026-12-08 起金标统一在 evals/datasets/golden/，旧的 eval/ 已并入）
 !evals/**/*.jsonl
 # 例外：评测金标集必须版本化（见 docs/plan1/评测与可观测性/）
 !DATA/eval_rag/*.jsonl
@@ -140,6 +140,7 @@ node_modules/
 *.bak2
 *.bak_2*
 eval/*.bak
+evals/datasets/golden/*.bak
 DATA/eval_rag/*.bak_*
 DATA/eval_rag/remap_manifest_*.json
 

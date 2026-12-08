@@ -1,4 +1,4 @@
-"""E1-4 agent 金标集（eval/agent_golden_set.json）schema 校验 — 纯离线，无 DB/LLM。
+"""E1-4 agent 金标集（evals/datasets/golden/agent_golden_set.json）schema 校验 — 纯离线，无 DB/LLM。
 
 校验：结构 / 规模（≥30）/ 词表 / 字段完备 / expected_tools 与 expected_sequence 一致 /
 问题不重复。
@@ -7,9 +7,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-GOLDEN = Path(__file__).resolve().parent.parent.parent / "eval" / "agent_golden_set.json"
+from evals.datasets.paths import AGENT_GOLDEN as GOLDEN
 
 # deep_agent 实际工具词表（public_kb.tools.kb_search_as_tool / price_engine.tools）
 TOOL_VOCAB = {"kb_search_tool", "price_query"}

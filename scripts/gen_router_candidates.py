@@ -28,9 +28,9 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
-GOLDEN = PROJECT_ROOT / "eval" / "router_intent_set.json"
-CAND = PROJECT_ROOT / "eval" / "router_candidates.jsonl"
-REVIEW = PROJECT_ROOT / "eval" / "router_review.jsonl"
+GOLDEN = PROJECT_ROOT / "evals" / "datasets" / "golden" / "router_intent_set.json"
+CAND = PROJECT_ROOT / "evals" / "datasets" / "golden" / "router_candidates.jsonl"
+REVIEW = PROJECT_ROOT / "evals" / "datasets" / "golden" / "router_review.jsonl"
 
 INTENTS = ["knowledge_qa", "price_inquiry", "general_chat", "doc_qa", "fallback", "deep_agent"]
 

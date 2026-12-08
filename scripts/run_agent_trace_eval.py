@@ -24,7 +24,7 @@ from evals.runners.agent_trace import load_agent_golden, run_agent_trace  # noqa
 
 DATA_DIR = PROJECT_ROOT / "DATA" / "eval_rag"
 OUT_DIR = PROJECT_ROOT / "test_report"
-GOLDEN_FILE = PROJECT_ROOT / "eval" / "agent_golden_set.json"
+GOLDEN_FILE = PROJECT_ROOT / "evals" / "datasets" / "golden" / "agent_golden_set.json"
 
 
 def main() -> None:
@@ -34,7 +34,7 @@ def main() -> None:
     parser.add_argument("--golden", action="store_true",
                         help=f"改用标注金标（默认 {GOLDEN_FILE.name}，配 --golden-file 换）")
     parser.add_argument("--golden-file", type=Path, default=GOLDEN_FILE,
-                        help="标注金标文件；带文件集用 eval/file_golden_set.json "
+                        help="标注金标文件；带文件集用 evals/datasets/golden/file_golden_set.json "
                              "（其 items 带 files 字段 → 自动装载 fixture 会话）")
     parser.add_argument("--query-type", default="",
                         help="只跑指定 query_type（如 no_file_needed 专门压误入率）")

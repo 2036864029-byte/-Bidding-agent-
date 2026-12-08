@@ -5,7 +5,7 @@
 判太宽会让简单文件问题掉进 agent。故先用已标注样本扫一遍各判据的
 **误入率**（不该进 agent 却进了）与 **漏答率**（该进却没进）。
 
-**标签从哪来**：`eval/file_golden_set.json` 的 query_type —— 它标注的是
+**标签从哪来**：`evals/datasets/golden/file_golden_set.json` 的 query_type —— 它标注的是
 「这个问题需要几个源」，等价于「单节点能不能答全」：
   - 需要 agent（跨源）：file_kb / file_price / file_multi
   - 不需要（单源可解）：file_only / no_file_needed / multi_file
@@ -29,7 +29,7 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-FILE_GOLDEN = PROJECT_ROOT / "eval" / "file_golden_set.json"
+FILE_GOLDEN = PROJECT_ROOT / "evals" / "datasets" / "golden" / "file_golden_set.json"
 COMPLEX = PROJECT_ROOT / "DATA" / "eval_rag" / "complex_20.jsonl"
 
 #: 需要 agent（跨源）的 query_type；其余为单源可解

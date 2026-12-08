@@ -41,9 +41,8 @@ ALLOWED = {
     #: 保留：云端 bind mount + 会话记忆（`/app/DATA/checkpoints.sqlite`），
     #: 改名代价远大于收益，详见执行计划 §7.1。
     "DATA",
-    # —— 以下 4 项是待清理的历史目录，每清一个就从这里删一个 ——
+    # —— 以下 3 项是待清理的历史目录，每清一个就从这里删一个 ——
     "docker",
-    "eval",
     "milvus",
     "test",
 }

@@ -9,7 +9,7 @@
 
 gold（可选）：样本可带 `expected_tools`（期望工具**集合**）与 `expected_sequence`
 （期望**有序工具序列**，E1-4 金标真值）。集合版可由规则派生（弱标注，见
-`evals.runners.agent_trace`）；序列版来自 `eval/agent_golden_set.json`（人工复核金标）。
+`evals.runners.agent_trace`）；序列版来自 `evals/datasets/golden/agent_golden_set.json`（人工复核金标）。
 都不是前置门槛：不带 gold 也能得到全部客观轨迹指标。
 """
 

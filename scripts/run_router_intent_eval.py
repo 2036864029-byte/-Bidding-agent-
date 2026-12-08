@@ -1,6 +1,6 @@
 """router 路由评测脚本 — 两种模式。
 
-**模式 1 · 意图集门禁（P4 L3）**：对 `eval/router_intent_set.json` 逐题喂给 router
+**模式 1 · 意图集门禁（P4 L3）**：对 `evals/datasets/golden/router_intent_set.json` 逐题喂给 router
 节点，记录分类结果，输出准确率 + 汇总 json 到 test_report/。用于动态化接线前后对拍：
 before/after 两次报告的逐题意图应完全一致，且对 expected 的准确率不降。
 
@@ -180,7 +180,7 @@ def run_gold(paths: list[Path], *, workers: int = 8, enable_deep_agent: bool = T
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--set", type=Path, default=None,
-                   help="意图集 JSON（默认 eval/router_intent_set.json）")
+                   help="意图集 JSON（默认 evals/datasets/golden/router_intent_set.json）")
     p.add_argument("--out", type=Path, default=ROOT / "test_report" / "router_intent_after.json")
     p.add_argument("--gold", nargs="*", type=Path, default=None,
                    help="金标集 jsonl（相对 DATA/eval_rag，可多个）→ E5-2 路由准确率")
@@ -199,7 +199,7 @@ def main() -> None:
         return
 
     run(
-        args.set or ROOT / "eval" / "router_intent_set.json",
+        args.set or ROOT / "evals" / "datasets" / "golden" / "router_intent_set.json",
         args.out,
         enable_deep_agent=args.enable_deep_agent,
     )

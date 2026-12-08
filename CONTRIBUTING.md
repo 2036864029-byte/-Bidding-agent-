@@ -322,7 +322,8 @@ git branch -d feat/xxx              # -d 安全（未合并会拒绝）；-D 强
    存会话记忆），路径写错不会报错，只会静默丢数据。
 4. **目录名不得与任何顶层包同名**。历史事故：`test/core/` 遮蔽了 `core/`，CI 收集期直接
    141 条 `No module named 'core.config'`（见 `docs/踩坑_本地绿CI红.md` R2）。
-5. **评测金标/标注资产必须入库**（`.gitignore` 已按目录白名单放行 `eval/`、`evals/`、`DATA/eval_*`）。
+5. **评测金标/标注资产必须入库**（`.gitignore` 已按目录白名单放行 `evals/` 与 `DATA/eval_*`）。
+   金标数据统一在 `evals/datasets/golden/`，路径常量见 `evals/datasets/paths.py`。
    新增数据集目录时同步加白名单，否则等于没入库 —— 曾因此静默丢掉 4 个人工标注文件。
 
 ---
@@ -368,7 +369,7 @@ git branch -d feat/xxx              # -d 安全（未合并会拒绝）；-D 强
    `examples`（few-shot 提问）——router/graph 自动接入
 4. 写测试 `test/test_bid_candidate.py`
 5. 验证：`pytest` 全绿；router 意图集（`scripts/run_router_intent_eval.py`）不降；
-   新增能力的关键词补入 `eval/router_intent_set.json` 后重跑
+   新增能力的关键词补入 `evals/datasets/golden/router_intent_set.json` 后重跑
 6. 跑 `pytest test/ -v`
 
 详见 [CLAUDE.md §Node interface contract](CLAUDE.md)。

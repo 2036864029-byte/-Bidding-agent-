@@ -34,9 +34,9 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
-GOLDEN = PROJECT_ROOT / "eval" / "price_golden_set.json"
-CAND = PROJECT_ROOT / "eval" / "price_golden_candidates.jsonl"
-REVIEW = PROJECT_ROOT / "eval" / "price_golden_review.jsonl"
+GOLDEN = PROJECT_ROOT / "evals" / "datasets" / "golden" / "price_golden_set.json"
+CAND = PROJECT_ROOT / "evals" / "datasets" / "golden" / "price_golden_candidates.jsonl"
+REVIEW = PROJECT_ROOT / "evals" / "datasets" / "golden" / "price_golden_review.jsonl"
 
 # (sub_route, query_type) → 模板（{entity} 为角色感知实体）
 TEMPLATES = {

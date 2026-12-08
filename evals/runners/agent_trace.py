@@ -3,15 +3,15 @@
 对样本逐条跑 **`build_deep_agent_node`（生产节点，非裸函数）**，收集 `data.trace`，
 用 `evals.metrics.agent_trace` 汇总。并发（`workers`，主为 I/O）。
 
-**带文件样本**（`files` 字段，见 `eval/file_golden_set.json`）：
-`_prepare_file_session` 把 `eval/fixtures/<名>.md` 装进 filestore 并建立
+**带文件样本**（`files` 字段，见 `evals/datasets/golden/file_golden_set.json`）：
+`_prepare_file_session` 把 `evals/datasets/golden/fixtures/<名>.md` 装进 filestore 并建立
 **独立会话作用域**，再按 API 层的方式注入 `[文件：…]` 上下文 → 节点的文件名
 可见性逻辑与 `read_file` 工具才走得通。上传时的显示名 = 去掉末尾 `.md`。
 
 `expected_tools` / `expected_sequence`（gold，标注真值或弱标注）来源三层，人工只在最后一层：
   ① 样本自带（`expected_tools` / `expected_sequence`）；
   ② `derive_expected=True` 时按关键词规则派生 `expected_tools`（零人工，近似值）；
-  ③ 人工标注（`eval/agent_golden_set.json` / `eval/file_golden_set.json`，含有序序列）。
+  ③ 人工标注（`evals/datasets/golden/agent_golden_set.json` / `evals/datasets/golden/file_golden_set.json`，含有序序列）。
 不带 gold 也能得到全部客观轨迹指标（步数/工具频次/状态/反思/延迟）。
 
 ⚠️ 工具清单统一取 `deep_agent._default_tools()`——**不要在这里硬编码**：
@@ -31,6 +31,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Sequence
 
+from evals.datasets import paths as _paths
 from evals.metrics.agent_trace import aggregate_traces, render_report, trace_summary
 
 __all__ = ["derive_expected_tools", "load_agent_golden", "run_agent_trace"]
@@ -39,7 +40,8 @@ KB_TOOL = "kb_search_tool"
 PRICE_TOOL = "price_query"
 
 #: 带文件样本的 fixture 目录（`<名>.pdf.md` → 上传显示名 `<名>.pdf`）
-FIXTURES_DIR = Path(__file__).resolve().parent.parent.parent / "eval" / "fixtures"
+#: 路径单一来源见 `evals/datasets/paths.py`（2026-12-08 起金标从 eval/ 收口到 evals/datasets/golden/）
+FIXTURES_DIR = _paths.FIXTURES_DIR
 
 #: 引用核算时，来源标识里多长的片段才算"名字"（避开"第五章"这类易误配的碎片）
 _CITE_SEGMENT_MIN = 5
@@ -95,7 +97,7 @@ _PRICE_HINTS = (
 
 
 def load_agent_golden(path: Path | str) -> list[dict]:
-    """装载 agent 金标（`eval/agent_golden_set.json` 或 `file_golden_set.json`）。
+    """装载 agent 金标（`evals/datasets/golden/agent_golden_set.json` 或 `file_golden_set.json`）。
 
     每条转成 {question, query_type, expected_tools, expected_sequence, files?,
     answer_contains_any?}；金标里 `expected_tools` 即为 `expected_sequence`

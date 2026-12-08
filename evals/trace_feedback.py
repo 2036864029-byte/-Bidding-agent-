@@ -2,7 +2,7 @@
 
 从 Langfuse 自托管实例的 ClickHouse（HTTP 8123）**只读**拉取近期 trace，按规则
 标记异常，产出「金标标注候选」；人工复核（`review_status=reviewed`）后经
-`merge_into_golden` 追加进 `eval/agent_golden_set.json`。
+`merge_into_golden` 追加进 `evals/datasets/golden/agent_golden_set.json`。
 
 数据模型（实测 Langfuse v4 events_only）：
   - 根 span：`parent_span_id = ''`（OTLP 不写 `is_app_root`）；根 span 无 input/output。
