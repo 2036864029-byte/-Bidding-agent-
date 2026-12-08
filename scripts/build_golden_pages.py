@@ -2,7 +2,7 @@
 """黄金页对构建（Phase A A5）— 从《全书》抽代表页，冻结「页 → 抽取文本」。
 
 黄金页对 = 「PDF 页 → 当前抽取层输出的 markdown」快照，覆盖通用页型（双栏/
-单栏/章首页/条首页/页眉泄漏页/前置页/末页）。提交到 `test/golden/pages/
+单栏/章首页/条首页/页眉泄漏页/前置页/末页）。提交到 `tests/golden/pages/
 quanshu.json`，供 `test/test_golden_pages.py` 做页级内容保真回归（任何抽取/
 清洗改动不得改变这些页的输出），也供人工核验「PDF 原文 vs 抽取文本」。
 
@@ -38,7 +38,7 @@ from public_kb.ingestion.normalizers.pdf.pdf_page_profile import build_page_prof
 from public_kb.ingestion.normalizers.pdf.pdf_two_column_reflow import reflow_page_markdown
 
 PDF_DIR = Path("DATA/raw_data/law_pdf")
-OUT = ROOT / "test" / "golden" / "pages" / "quanshu.json"
+OUT = ROOT / "tests" / "golden" / "pages" / "quanshu.json"
 QUANSHU = (
     "中华人民共和国招标投标法律法规全书：含相关政策 "
     "(法律法规出版社法规中心) (Z-Library)(OCR).pdf"

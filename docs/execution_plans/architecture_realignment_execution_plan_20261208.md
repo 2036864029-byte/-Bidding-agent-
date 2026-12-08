@@ -63,7 +63,7 @@ git ls-files | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique
 | 0 | 结构冻结 + 守卫测试 | 0.5 h | 极低 | — | 中 |
 | **P0** | `.gitignore` 修正 + 4 个标注文件入库 + 放置规则 | 2 h | 低 | 阶段 0 | 低（但**止血价值最高**） |
 | **P1** | 删 `archive/`、根目录归位、README 重写 | 0.5 天 | 极低 | P0 | **最高** |
-| **P2** | `eval/`→`evals/`、`docker/`→`deploy/`、`test/`→`tests/` | 1.5 天 | 中 | P1 | 高 |
+| **P2** | `eval/`→`evals/`、`docker/`→`deploy/`、`tests/`→`tests/` | 1.5 天 | 中 | P1 | 高 |
 | **P3** | `DATA` 路径常量收敛（**默认不改目录名**） | 0.5 天 | 低 | P2 | 低 |
 | **P4** | packaging + `src/` 收口 + 断循环 | 2–4 天 | **高**（静默失败） | P3 | 中（**技术价值最高**） |
 
@@ -80,7 +80,7 @@ git ls-files | ForEach-Object { ($_ -split '/')[0] } | Sort-Object -Unique
 
 **目的**：先上锁，再搬家。否则清完一轮，下个工作流又加第 20 个目录。
 
-### 3.1 新增 `test/core/test_structure_policy.py`
+### 3.1 新增 `tests/core/test_structure_policy.py`
 
 按 **git 跟踪** 判定（不用 `os.listdir`），这样本地垃圾目录（`test_report/`、`node_modules/`、`delivery_package/`、`docker/*_data`）不会误报。
 
@@ -154,12 +154,12 @@ def test_allowlist_has_no_stale_entries():
 > ⚠️ **落地顺序很关键**：`ALLOWED` 在 P0 阶段先写**当前 19 项**（含 `archive` / `DATA` / `docker` / `eval` / `milvus` / `test`），
 > 每清掉一个目录就从白名单删一个 —— 这样每个阶段都能绿，且**清理动作本身在白名单 diff 里可见**。
 > 终态 15 项见 §6.4。第二个断言 `test_allowlist_has_no_stale_entries` 在 **P3 结束时才启用**
-> （P2 阶段 `test/` 与 `tests/` 可能并存一瞬，容易误报）。
+> （P2 阶段 `tests/` 与 `tests/` 可能并存一瞬，容易误报）。
 
 ### 3.2 验收门
 
 ```powershell
-.venv/Scripts/python.exe -m pytest test/core/test_structure_policy.py -v
+.venv/Scripts/python.exe -m pytest tests/core/test_structure_policy.py -v
 .venv/Scripts/python.exe scripts/ci/local_ci.py lint test
 ```
 
@@ -236,8 +236,8 @@ git ls-files eval | Select-String "jsonl"   # 期望：≥4 条
 2. 要新增**顶层目录**，PR 描述必须回答「为什么不能放进已有包」，并附一条决策记录。
 3. 数据只允许一个根目录（当前 `DATA/`，由 `settings.DATA_DIR` 唯一定义）。新增数据目录必须复用该常量，
    不得在代码里再手写路径 —— 云端 `DATA/` 是 bind mount，写错路径不会报错只会丢数据。
-4. 目录名**不得与任何顶层包同名**（历史事故：`test/core/` 遮蔽 `core`，导致 CI 141 条收集错误）。
-5. `test/core/test_structure_policy.py` 是这条规则的机械守卫，白名单变更必须在 PR diff 中可见。
+4. 目录名**不得与任何顶层包同名**（历史事故：`tests/core/` 遮蔽 `core`，导致 CI 141 条收集错误）。
+5. `tests/core/test_structure_policy.py` 是这条规则的机械守卫，白名单变更必须在 PR diff 中可见。
 ```
 
 ### P0-3 验收门
@@ -308,7 +308,7 @@ ztb_demo/
 ├── price_engine/       # 价格/标讯查询引擎（节点逻辑 + rendering）
 ├── public_kb/          # RAG 引擎：ingestion / retrieval / generation / guardrails
 ├── evals/              # 评测代码 + 金标数据（原 eval/ 并入 datasets/golden/）
-├── tests/              # pytest（原 test/）+ 诊断脚本
+├── tests/              # pytest（原 tests/）+ 诊断脚本
 ├── scripts/            # 运维 / 数据清洗 / CI 门禁（含 ci/local_ci.py）
 ├── deploy/             # 统一部署：api / langfuse / mineru / models / web / ops / docker
 ├── frontend/           # 独立前端工程（Vite + React 19 + TS）
@@ -375,7 +375,7 @@ FIXTURES_DIR = GOLDEN_DIR / "fixtures"
 | `scripts/run_agent_trace_eval.py` | 37（help 文本） |
 | `evals/runners/agent_trace.py` | 98 及 docstring |
 | `evals/trace_feedback.py` | `merge_into_golden` |
-| `test/evals/test_agent_golden_set.py` | 1（docstring） |
+| `tests/evals/test_agent_golden_set.py` | 1（docstring） |
 
 ```powershell
 # 复核：不应再有裸 "eval/" 路径拼接
@@ -386,7 +386,7 @@ git grep -n "['\"/]eval/" -- "*.py"
 **验收门**：
 
 ```powershell
-.venv/Scripts/python.exe -m pytest test/evals -v
+.venv/Scripts/python.exe -m pytest tests/evals -v
 .venv/Scripts/python.exe scripts/run_router_intent_eval.py --help
 .venv/Scripts/python.exe scripts/ci/local_ci.py
 ```
@@ -455,7 +455,7 @@ docker compose -f deploy/milvus/docker-compose.yml config
 
 **回滚**：`git mv deploy/docker docker`（数据卷随之回退）后重启容器。**建议单独一个 commit，且当天不要同时动生产**。
 
-### 6.3 P2-3 `test/` → `tests/`
+### 6.3 P2-3 `tests/` → `tests/`
 
 ```powershell
 git mv test tests
@@ -466,23 +466,23 @@ git mv test tests
 | 文件 | 行 | 现值 → 新值 |
 |---|---|---|
 | `pyproject.toml` | 85 | `testpaths = ["test"]` → `["tests"]` |
-| `pyproject.toml` | 56 | `extend-exclude` 的 `"test/legacy"` → `"tests/legacy"` |
-| `pyproject.toml` | 76 | `"test/**" = ["E402"]` → `"tests/**"` |
+| `pyproject.toml` | 56 | `extend-exclude` 的 `"tests/legacy"` → `"tests/legacy"` |
+| `pyproject.toml` | 76 | `"tests/**" = ["E402"]` → `"tests/**"` |
 | `pyproject.toml` | 84–92 | 追加 `--import-mode=importlib`（见下） |
 | `scripts/ci/local_ci.py` | 47 | `CONTRACT_DIR = ROOT / "test" / "contract"` |
 | `scripts/ci/local_ci.py` | 61 | `PY_PACKAGES` 里的 `"test"` |
-| `scripts/ci/local_ci.py` | 159 | `"pytest", "test/"` |
-| `scripts/ci/local_ci.py` | 176 | `"pytest", "test/contract"` |
+| `scripts/ci/local_ci.py` | 159 | `"pytest", "tests/"` |
+| `scripts/ci/local_ci.py` | 176 | `"pytest", "tests/contract"` |
 | `scripts/ci/ratchet.py` | 45 | `PY_PACKAGES` 里的 `"test"` |
 | `.pre-commit-config.yaml` | 34 | `files:` 正则 `...|test)/` |
 | `.pre-commit-config.yaml` | 38 | `exclude:` 正则 |
-| `.pre-commit-config.yaml` | 45 | `entry: ... pytest test/contract` |
-| `.github/workflows/ci.yml` | 77 | `uv run pytest test/ -q` |
-| `.github/workflows/ci.yml` | 108 | `uv run pytest test/contract -v` |
-| `.dockerignore` | 24 | `test/` |
-| `test/core/test_dependency_isolation.py` | 19 | 无需改（包名不变），但 P4 会用到 |
+| `.pre-commit-config.yaml` | 45 | `entry: ... pytest tests/contract` |
+| `.github/workflows/ci.yml` | 77 | `uv run pytest tests/ -q` |
+| `.github/workflows/ci.yml` | 108 | `uv run pytest tests/contract -v` |
+| `.dockerignore` | 24 | `tests/` |
+| `tests/core/test_dependency_isolation.py` | 19 | 无需改（包名不变），但 P4 会用到 |
 
-**顺手根治 `test/core` 遮蔽**（`docs/踩坑_本地绿CI红.md` R2 的事故根因）：
+**顺手根治 `tests/core` 遮蔽**（`docs/踩坑_本地绿CI红.md` R2 的事故根因）：
 
 ```toml
 [tool.pytest.ini_options]
@@ -499,8 +499,8 @@ addopts = "-q --strict-markers --import-mode=importlib"
 **文档批量替换**（648 处 / 111 文件，其中 47 个是 `docs/` 历史计划）：
 
 ```powershell
-# 只替换"路径语义"的 test/，避免误伤 latest/ 之类；先 dry-run 看命中
-git grep -n "(?<![A-Za-z0-9_])test/" -- "*.md"
+# 只替换"路径语义"的 tests/，避免误伤 latest/ 之类；先 dry-run 看命中
+git grep -n "(?<![A-Za-z0-9_])tests/" -- "*.md"
 # 建议：docs/ 下的**历史执行计划不改**（它们是当时的事实记录），只改
 #   README.md / CONTRIBUTING.md / AGENTS.md / CLAUDE.md / docs/project_overview.md / docs/踩坑_本地绿CI红.md
 ```
@@ -662,7 +662,7 @@ RUN uv sync --frozen --no-dev \
 
 | 类别 | 数量 | 文件 |
 |---|---|---|
-| `sys.path.insert(0, ROOT)` 补丁 | 95 | `scripts/*`（80+）、`api/cli.py`、`agent/__main__.py`、`public_kb/__main__.py`、`test/*` |
+| `sys.path.insert(0, ROOT)` 补丁 | 95 | `scripts/*`（80+）、`api/cli.py`、`agent/__main__.py`、`public_kb/__main__.py`、`tests/*` |
 | 包名/路径硬编码的守卫与门禁 | 6 | `local_ci.py:61`、`ratchet.py:45`、`.pre-commit-config.yaml:34/38/50`、`test_dependency_isolation.py:19` |
 | 字面路径守卫 | 18 条 | `test_legacy_path_allowlist.py:41-60`（`"public_kb/config.py"` → `"src/public_kb/config.py"`） |
 | `pyproject.toml` | 6 处 | `extend-exclude`、5 条 `per-file-ignores`、`pythonpath` |
@@ -716,7 +716,7 @@ docker run --rm ztb-smoke python -c "import core, agent.graph, orchestration.sup
 2. **`agent ↔ orchestration`**：`agent/graph.py` 改成接受 `supervisor_builder: Callable` 参数，默认值为 `None`（不 import `orchestration`），由 `agent/__init__.py` 或 `api` 注入。
 3. **`agent ↔ api`**：把 `api/cli.py` 的 CLI 实现保留，`agent/__main__.py` 保持薄壳（这是**合理的入口依赖**，可以声明为允许边而不是修）。
 
-**产出物（关键）**：`test/core/test_dependency_direction.py` —— 一张允许边矩阵 + 一次静态扫描：
+**产出物（关键）**：`tests/core/test_dependency_direction.py` —— 一张允许边矩阵 + 一次静态扫描：
 
 ```python
 #: 允许的包级依赖边（source -> {targets}）。新增边必须改这里。
@@ -829,7 +829,7 @@ Rename-Item .env .env.__hidden; .venv/Scripts/python.exe -m pytest tests/ -q; Re
 ### P0–P3 完成时（核心路径）
 
 - [ ] `git ls-files` 的顶层目录 = 15 项，且等于 `test_structure_policy.ALLOWED`（终态，含 `DATA`）
-- [ ] `eval/`、`docker/`、`test/`、`milvus/`、`archive/` 均不存在（被正面目录取代）；`DATA/` **按设计保留**
+- [ ] `eval/`、`docker/`、`tests/`、`milvus/`、`archive/` 均不存在（被正面目录取代）；`DATA/` **按设计保留**
 - [ ] `git check-ignore -v eval/*.jsonl` 无输出；4 个标注文件已入库
 - [ ] `from core.config.settings import DATA_DIR` 可用，`settings.py` 中不再有字面 `"DATA"` 拼接
 - [ ] README 结构区与 `git ls-files` 一致（用脚本核对，不靠肉眼）

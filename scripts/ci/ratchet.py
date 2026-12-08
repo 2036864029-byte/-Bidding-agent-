@@ -41,8 +41,8 @@ if hasattr(sys.stdout, "reconfigure"):        # 见 local_ci.py 同名说明（G
 #: 缺陷类（F8xx/E741）不在这里：它们由 lint 门禁**直接阻断**，不需要棘轮。
 STYLE_RULES = ["E501", "E731", "F401", "I001", "W291", "W292"]
 
-#: 与 lint 门禁相同的包范围（含 test/）。
-PY_PACKAGES = ["agent", "api", "core", "price_engine", "public_kb", "orchestration", "test"]
+#: 与 lint 门禁相同的包范围（含 tests/）。
+PY_PACKAGES = ["agent", "api", "core", "price_engine", "public_kb", "orchestration", "tests"]
 
 #: 跨平台 / 跨 Python 版本的噪声容差（只对列出的桶生效）。
 #:

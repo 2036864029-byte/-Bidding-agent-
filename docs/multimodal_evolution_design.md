@@ -600,19 +600,19 @@ C4. 公共知识库初始化流程扩展
 
 #### D.1 测试分层策略
 
-参考 [test/](./test/) 现有测试模式（test_bug_repairs.py 的"直接导入生产模块 + 真实失败"哲学），新增多模态测试套件：
+参考 [tests/](./test/) 现有测试模式（test_bug_repairs.py 的"直接导入生产模块 + 真实失败"哲学），新增多模态测试套件：
 
 | 测试文件 | 测试层级 | 覆盖内容 | 是否需要外部依赖 |
 |---------|---------|---------|----------------|
-| `test/test_multimodal_adapter.py` | 单元测试 | MultimodalAdapter 接口契约、各后端 mock | ❌（mock API） |
-| `test/test_doc_qa_image_flow.py` | 集成测试 | doc_qa 节点 + Mock 多模态返回 + 索引链路 | ❌（mock VL） |
-| `test/test_attachments_state.py` | 单元测试 | AgentState attachments 字段序列化、Checkpointer 兼容 | ❌ |
+| `tests/test_multimodal_adapter.py` | 单元测试 | MultimodalAdapter 接口契约、各后端 mock | ❌（mock API） |
+| `tests/test_doc_qa_image_flow.py` | 集成测试 | doc_qa 节点 + Mock 多模态返回 + 索引链路 | ❌（mock VL） |
+| `tests/test_attachments_state.py` | 单元测试 | AgentState attachments 字段序列化、Checkpointer 兼容 | ❌ |
 | `test_multimodal_e2e.py` | 端到端 | 真实图片 → 真实 VL API → 答案验证 | ✅（需 API Key + 测试图集） |
 
 #### D.2 关键测试用例
 
 ```python
-# test/test_doc_qa_image_flow.py（示意）
+# tests/test_doc_qa_image_flow.py（示意）
 class TestDocQaImageFlow(unittest.TestCase):
     """doc_qa 多模态流程测试 — mock 多模态 API 避免真实调用。"""
     
@@ -679,7 +679,7 @@ class TestDocQaImageFlow(unittest.TestCase):
 #### D.4 测试资产沉淀
 
 ```
-test/
+tests/
 ├── assets/
 │   ├── images/
 │   │   ├── business_license_001.jpg   # 营业执照样例
@@ -726,7 +726,7 @@ E3. 紧急熔断
 
 ### 6.1 现有测试模式调研与复用
 
-参考 [test/test_bug_repairs.py](./test/test_bug_repairs.py) 的成功实践：
+参考 [tests/test_bug_repairs.py](./test/test_bug_repairs.py) 的成功实践：
 
 > "Bug1 用例直接测试生产模块 agent.nodes.price_inquiry 的 `_build_constraint_conditions`（不再使用本地冻结副本，生产回归即测试失败）。"
 
@@ -795,7 +795,7 @@ def test_checkpointer_with_attachments():
 
 ### 6.4 性能基准测试
 
-参考 [test/test_sub_route.py](./test/test_sub_route.py) L7-8 的"性能基准测试"模式，新增：
+参考 [tests/test_sub_route.py](./test/test_sub_route.py) L7-8 的"性能基准测试"模式，新增：
 
 ```python
 class TestDocQaPerformance(unittest.TestCase):
@@ -881,7 +881,7 @@ RuleCheck("R9_图片回溯",
 2. **成本最优**：离线场景零边际成本 + 在线场景按调用计费（¥0.002/张，远低于重新设计 MinerU）；
 3. **架构一致**：完全符合现有"非侵入式集成"哲学（详见 `项目架构` 类 memory 中的能力契约规范）；
 4. **风险可控**：MultimodalAdapter 接口抽象 + 多后端备选，避免供应商锁定；
-5. **测试完备**：复用现有 test/ 测试模式（mock + 生产模块直连），与 Bug1/Bug2 修复测试同构。
+5. **测试完备**：复用现有 tests/ 测试模式（mock + 生产模块直连），与 Bug1/Bug2 修复测试同构。
 
 ### 9.2 关键决策点确认
 
@@ -1018,9 +1018,9 @@ class AgentState(TypedDict, total=False):
 | `public_kb/ocr_backends/paddle_ocr.py` | 新增 | +120 |
 | `public_kb/mineru_parser.py` | 新增 parse_image 方法 | +60 |
 | `public_kb/config.py` | 新增 multimodal 配置块 | +30 |
-| `test/test_multimodal_adapter.py` | 新增 | +150 |
-| `test/test_doc_qa_image_flow.py` | 新增 | +200 |
-| `test/test_attachments_state.py` | 新增 | +50 |
+| `tests/test_multimodal_adapter.py` | 新增 | +150 |
+| `tests/test_doc_qa_image_flow.py` | 新增 | +200 |
+| `tests/test_attachments_state.py` | 新增 | +50 |
 | **合计** | | **~1218 行** |
 
 ---

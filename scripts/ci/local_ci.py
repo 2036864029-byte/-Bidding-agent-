@@ -44,7 +44,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 ROOT = Path(__file__).resolve().parents[2]
 FRONTEND = ROOT / "frontend"
-CONTRACT_DIR = ROOT / "test" / "contract"
+CONTRACT_DIR = ROOT / "tests" / "contract"
 RATCHET = ROOT / "scripts" / "ci" / "ratchet.py"
 COVERAGE_JSON = "coverage.json"     # 由 test 门禁产出，供覆盖率棘轮消费（已 gitignore）
 
@@ -57,8 +57,8 @@ RUFF_BLOCKING_RULES = (
     "F821,F822,F823,F811,F841,E741,F601,F602,F632,I001,F401,W291,W292"
 )
 
-#: 被检查的 Python 包（含 test/ —— 2026-09-20 起纳入）。
-PY_PACKAGES = ["agent", "api", "core", "price_engine", "public_kb", "orchestration", "test"]
+#: 被检查的 Python 包（含 tests/ —— 2026-09-20 起纳入）。
+PY_PACKAGES = ["agent", "api", "core", "price_engine", "public_kb", "orchestration", "tests"]
 
 
 # ── 环境解析（本机踩过的坑，集中在这里，不散到各门禁）──────────────
@@ -156,7 +156,7 @@ def _test() -> GateResult:
     # integration / e2e 由 conftest 自动跳过（P1 的分层），故此处无需 -m 过滤 ——
     # 这是 P1 的收益：CI 不必知道哪些用例是 live 的。
     return _run_steps("test", (
-        [_venv_python(), "-m", "pytest", "test/", "-q",
+        [_venv_python(), "-m", "pytest", "tests/", "-q",
          "--cov=agent", "--cov=api", "--cov=core",
          "--cov=price_engine", "--cov=orchestration",
          "--cov-report=term-missing:skip-covered",
@@ -173,7 +173,7 @@ def _contract() -> GateResult:
               file=sys.stderr)
         return GateResult("contract", 1, 0.0)
     return _run_steps("contract", ([
-        _venv_python(), "-m", "pytest", "test/contract", "-v",
+        _venv_python(), "-m", "pytest", "tests/contract", "-v",
     ],), ROOT)
 
 

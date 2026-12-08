@@ -32,13 +32,13 @@ docker compose -f deploy/milvus/docker-compose.yml up -d      # Milvus + etcd + 
 docker compose -f deploy/docker/mysql/docker-compose.yml up -d # local MySQL (optional)
 
 # Run tests (pytest-compatible; some also run standalone via __main__)
-python -m pytest test/ -v
+python -m pytest tests/ -v
 
 # Diagnostic tools
-python test/explain_sql.py --db ztb_clean --sql "<SQL>"   # EXPLAIN a query
-python test/profile_node_price.py                         # profile price_inquiry node end-to-end
-python test/db_explorer.py --overview                      # DB table overview
-python test/create_fulltext_indexes.py --dry-run           # check FULLTEXT index coverage
+python tests/explain_sql.py --db ztb_clean --sql "<SQL>"   # EXPLAIN a query
+python tests/profile_node_price.py                         # profile price_inquiry node end-to-end
+python tests/db_explorer.py --overview                      # DB table overview
+python tests/create_fulltext_indexes.py --dry-run           # check FULLTEXT index coverage
 ```
 
 ## Architecture
@@ -92,33 +92,33 @@ When adding a new branch (P4 起，router/graph 由 `agent/registry.py` Capabili
 
 ## Tests
 
-The `test/` directory contains both diagnostic scripts and pytest-compatible tests:
+The `tests/` directory contains both diagnostic scripts and pytest-compatible tests:
 
 **Diagnostic/profiling scripts:**
-- `test/db_explorer.py` — database overview (table counts, sizes)
-- `test/explain_sql.py` — run EXPLAIN on a query to detect full table scans
-- `test/profile_node_price.py` — benchmark price_inquiry node end-to-end
-- `test/create_fulltext_indexes.py` — auto-create or dry-run FULLTEXT indexes
-- `test/_diag_common.py` — shared MySQL connection helper for the active diag scripts
+- `tests/db_explorer.py` — database overview (table counts, sizes)
+- `tests/explain_sql.py` — run EXPLAIN on a query to detect full table scans
+- `tests/profile_node_price.py` — benchmark price_inquiry node end-to-end
+- `tests/create_fulltext_indexes.py` — auto-create or dry-run FULLTEXT indexes
+- `tests/_diag_common.py` — shared MySQL connection helper for the active diag scripts
 
 **Archived one-off scripts**（历史数据准备/迁移工具，冻结保留）:
 - `scripts/archive/` — run_evaluation.py, generate_report.py, csv_to_mysql.py
-- `test/legacy/` — _step* 迁移步骤、scan_tables / inspect_price_dbs / export_samples 等数据诊断工具
+- `tests/legacy/` — _step* 迁移步骤、scan_tables / inspect_price_dbs / export_samples 等数据诊断工具
 
 > 根目录曾有一个 `archive/`（migrate_milvus_cloud.py、rebuild_and_verify.py），
 > 已于 2026-12-08 删除 —— 废弃代码由 Git 历史存档，不再留在工作树里。
 
 **Pytest-compatible tests** (test internal functions with mocks, no live DB/LLM needed):
-- `test/test_recall_optimization.py` — recall stage logic tests
-- `test/test_sub_route.py` — sub-route classification tests
-- `test/test_bug_repairs.py` — regression tests for fixed bugs
-- `test/test_p0_*.py` — P0 bug fix verification tests
-- `test/test_citation_tracing.py` — citation tracing tests (chunk_uid, standardized citations, validation rules R1-R7)
+- `tests/test_recall_optimization.py` — recall stage logic tests
+- `tests/test_sub_route.py` — sub-route classification tests
+- `tests/test_bug_repairs.py` — regression tests for fixed bugs
+- `tests/test_p0_*.py` — P0 bug fix verification tests
+- `tests/test_citation_tracing.py` — citation tracing tests (chunk_uid, standardized citations, validation rules R1-R7)
 
 **Knowledge-base citation evaluation** (requires live Milvus + LLM):
 - `python scripts/run_knowledge_citation_eval.py` — full citation traceability eval over `testset_knowledge.jsonl` (~106 legal questions), verifies per-result citation completeness and Milvus back-check association; writes `test_report/knowledge_citation_results.jsonl` + summary report
 
-Run all with: `python -m pytest test/ -v`
+Run all with: `python -m pytest tests/ -v`
 
 ## 本地绿 ≠ CI 绿（改依赖 / 改 CI / 写测试前必读）
 
@@ -131,10 +131,10 @@ Run all with: `python -m pytest test/ -v`
   3.14，而 `tiktoken==0.8.0` 没有 cp314 wheel → 回退源码编译 → PyO3 0.22 上限 3.13 → 失败。
 - **R2 导入路径靠配置，不靠调用方式。** `pyproject.toml` 的 `pythonpath = ["."]` 是必需的：
   `pytest`（console script）不会把 CWD 放进 `sys.path`，而 `python -m pytest` 会；差别会导致
-  `import core` 命中 `test/core/`（namespace 包）。
+  `import core` 命中 `tests/core/`（namespace 包）。
 - **R3 测试不得依赖本机环境。** 不读 `.env`、不连 `127.0.0.1`、模型客户端一律用 conftest 的占位凭据 + mock。
-  这条仓库里早就有出处：`test/conftest.py` 头注释、`test/_support/fakes.py:125`（两个检索入口要一起打桩）、
-  `test/conftest.py::_hermetic_backends`。**违反它的典型症状是「服务在时反而绿」**。
+  这条仓库里早就有出处：`tests/conftest.py` 头注释、`tests/_support/fakes.py:125`（两个检索入口要一起打桩）、
+  `tests/conftest.py::_hermetic_backends`。**违反它的典型症状是「服务在时反而绿」**。
 - **R4 质量门禁阈值跨平台留容差。** 覆盖率基线在不同 OS / Python 版本上差约 0.09pp；
   `scripts/ci/ratchet.py` 对 `coverage` 有 0.15pp 容差，且必须仍能拦住真实回退。
 - **R5 本地不等价，推之前自检**：`python -m pytest` 与 `uv run pytest` **两种调用都跑**；

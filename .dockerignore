@@ -14,13 +14,12 @@ analysis_out/
 raw_pdfs/
 
 # 开发/评测/部署辅助（运行时包不得 import evals*，守卫见
-# test/core/test_dependency_isolation.py）
+# tests/core/test_dependency_isolation.py）
 # 注：docker/ 与 milvus/ 已于 2026-12-08 收口到 deploy/ 下，由下面这一条统一排除
 docs/
-eval/
 evals/
 scripts/
-test/
+tests/
 deploy/
 
 # 版本控制与缓存

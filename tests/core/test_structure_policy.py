@@ -38,11 +38,10 @@ ALLOWED = {
     "price_engine",
     "public_kb",
     "scripts",
+    "tests",
     #: 保留：云端 bind mount + 会话记忆（`/app/DATA/checkpoints.sqlite`），
     #: 改名代价远大于收益，详见执行计划 §7.1。
     "DATA",
-    # —— 以下 1 项是待清理的历史目录（P2-3 改名后删除）——
-    "test",
 }
 
 

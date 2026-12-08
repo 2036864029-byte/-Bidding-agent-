@@ -121,7 +121,7 @@ git pull origin main
 git checkout -b feat/optimize-router-prompt
 
 # 3. 改代码：用 VS Code 打开 agent/router.py，修改路由 prompt# 4. 跑相关测试
-pytest test/test_sub_route.py -v
+pytest tests/test_sub_route.py -v
 
 # 5. 暂存 + 提交
 git status
@@ -153,7 +153,7 @@ git push origin feat/optimize-router-prompt
 | `fix/xxx` | 修 bug | `fix/recall-empty-result` |
 | `docs/xxx` | 文档/注释 | `docs/update-readme` |
 | `refactor/xxx` | 重构（不改外部行为） | `refactor/extract-price-builder` |
-| `test/xxx` | 加测试 | `test/cover-router-edge-cases` |
+| `tests/xxx` | 加测试 | `tests/cover-router-edge-cases` |
 | `chore/xxx` | 杂项（依赖、CI 配置） | `chore/upgrade-pymilvus` |
 
 **命名规则**：
@@ -310,7 +310,7 @@ git branch -d feat/xxx              # -d 安全（未合并会拒绝）；-D 强
 
 ## 六、目录与模块放置规则
 
-> 这一节是**机械可校验的**（`test/core/test_structure_policy.py`）：白名单变更必须出现在 PR diff 里。
+> 这一节是**机械可校验的**（`tests/core/test_structure_policy.py`）：白名单变更必须出现在 PR diff 里。
 > 由来与背景见 `docs/execution_plans/architecture_realignment_execution_plan_20261208.md`。
 
 1. **新代码优先放进已有包**：`core`（平台层）/ `agent` / `api` / `channels` / `orchestration` /
@@ -320,7 +320,7 @@ git branch -d feat/xxx              # -d 安全（未合并会拒绝）；-D 强
 3. **数据只允许一个根目录**（当前 `DATA/`，由 `settings.DATA_DIR` 唯一定义）。新增数据目录必须复用
    该常量，不得在代码里再手写路径 —— 云端 `DATA/` 是 bind mount（`/app/DATA/checkpoints.sqlite`
    存会话记忆），路径写错不会报错，只会静默丢数据。
-4. **目录名不得与任何顶层包同名**。历史事故：`test/core/` 遮蔽了 `core/`，CI 收集期直接
+4. **目录名不得与任何顶层包同名**。历史事故：`tests/core/` 遮蔽了 `core/`，CI 收集期直接
    141 条 `No module named 'core.config'`（见 `docs/踩坑_本地绿CI红.md` R2）。
 5. **评测金标/标注资产必须入库**（`.gitignore` 已按目录白名单放行 `evals/` 与 `DATA/eval_*`）。
    金标数据统一在 `evals/datasets/golden/`，路径常量见 `evals/datasets/paths.py`。
@@ -334,12 +334,12 @@ git branch -d feat/xxx              # -d 安全（未合并会拒绝）；-D 强
 
 | 改了哪部分 | 必跑测试 |
 |---|---|
-| `agent/router.py` | `pytest test/test_sub_route.py -v` |
-| `agent/nodes/price_inquiry/` 任何文件 | `pytest test/test_recall_optimization.py test/test_bug_repairs.py -v` + 改 SQL 跑 `python test/explain_sql.py --db ztb_clean --sql "<SQL>"` |
-| `agent/nodes/knowledge_qa.py` | `pytest test/test_citation_tracing.py -v` |
+| `agent/router.py` | `pytest tests/test_sub_route.py -v` |
+| `agent/nodes/price_inquiry/` 任何文件 | `pytest tests/test_recall_optimization.py tests/test_bug_repairs.py -v` + 改 SQL 跑 `python tests/explain_sql.py --db ztb_clean --sql "<SQL>"` |
+| `agent/nodes/knowledge_qa.py` | `pytest tests/test_citation_tracing.py -v` |
 | `public_kb/` | `python scripts/run_knowledge_citation_eval.py` |
 | 任何 node 的 prompt | `python -m agent --question "<相关问题>" --verbose` 至少 3 轮 |
-| 任何 SQL | 必跑 EXPLAIN + 全量 `pytest test/ -v` |
+| 任何 SQL | 必跑 EXPLAIN + 全量 `pytest tests/ -v` |
 
 ### 7.2 提交前自检清单
 
@@ -367,10 +367,10 @@ git branch -d feat/xxx              # -d 安全（未合并会拒绝）；-D 强
 3. 在 `agent/registry.py` 登记一个 `enabled=True` 的 `CapabilitySpec`，带该能力自己的
    路由原文：`route_desc`（系统提示条目）、`route_tool_doc`（路由 tool 描述）、
    `examples`（few-shot 提问）——router/graph 自动接入
-4. 写测试 `test/test_bid_candidate.py`
+4. 写测试 `tests/test_bid_candidate.py`
 5. 验证：`pytest` 全绿；router 意图集（`scripts/run_router_intent_eval.py`）不降；
    新增能力的关键词补入 `evals/datasets/golden/router_intent_set.json` 后重跑
-6. 跑 `pytest test/ -v`
+6. 跑 `pytest tests/ -v`
 
 详见 [CLAUDE.md §Node interface contract](CLAUDE.md)。
 
@@ -397,7 +397,7 @@ python -c "from public_kb import PublicKnowledgeRAG; PublicKnowledgeRAG().add_pd
 
 ### 8.4 修一个 bug
 
-1. 复现：写一个失败的测试 `test/test_xxx_bug.py`
+1. 复现：写一个失败的测试 `tests/test_xxx_bug.py`
 2. 跑测试，确认失败（红）
 3. 改代码
 4. 跑测试，确认通过（绿）
@@ -412,12 +412,12 @@ python -c "from public_kb import PublicKnowledgeRAG; PublicKnowledgeRAG().add_pd
 4. **必须先跑 EXPLAIN**：
 
 ```bash
-python test/explain_sql.py --db ztb_clean --sql "你的 SQL"
+python tests/explain_sql.py --db ztb_clean --sql "你的 SQL"
 ```
 
 确认用了索引（不能全表扫），否则加 FULLTEXT 或调整写法。
 
-5. 加测试 `test/test_xxx_query.py`
+5. 加测试 `tests/test_xxx_query.py`
 
 ---
 

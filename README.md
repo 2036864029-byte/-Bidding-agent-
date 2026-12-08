@@ -126,49 +126,52 @@ chore: 杂项（依赖、CI 等）
 
 ```bash
 # 跑测试
-python -m pytest test/ -v
+python -m pytest tests/ -v
 
 # 跑诊断（如有 SQL 改动）
-python test/explain_sql.py --db ztb_clean --sql "<SQL>"
+python tests/explain_sql.py --db ztb_clean --sql "<SQL>"
 ```
 
 ---
 
 ## 项目结构
 
+> 顶层目录受 `tests/core/test_structure_policy.py` 守卫：新增目录必须改白名单并说明理由，
+> 放置规则见 [CONTRIBUTING.md 第六节](CONTRIBUTING.md)。
+
 ```
 .
-├── agent/                  # LangGraph Agent 主框架
-│   ├── graph.py            # StateGraph 构建
-│   ├── router.py           # LLM 意图路由
-│   ├── state.py            # AgentState 定义
-│   ├── checkpointer.py     # 会话记忆后端
-│   └── nodes/              # 业务节点
-│       ├── knowledge_qa.py # 专业知识问答
-│       ├── price_inquiry/  # 价格/中标查询（package）
-│       ├── general_chat.py # 通用对话
-│       ├── doc_qa.py       # 文档问答
-│       └── fallback.py     # 兜底
+├── agent/                  # LangGraph 骨架（graph / router / registry / state / nodes）
+│   └── nodes/              # 业务节点：(AgentState) -> dict
+├── api/                    # FastAPI：server / deps / schemas / middleware
+├── channels/               # 外部渠道：feishu（推送 + 回调 + 心跳）
+├── core/                   # 平台层：config / rdb / vectorstore / llm / observability / protocol
+├── orchestration/          # supervisor 多智能体调度 + handoff
+├── price_engine/           # 价格/标讯查询引擎（引擎 8 文件 + rendering 模板）
 ├── public_kb/              # RAG 引擎
-│   ├── rag_engine.py       # PublicKnowledgeRAG 统一门面
-│   ├── qa_chain.py         # 在线问答链稳定入口
-│   ├── config.py           # 全局配置
-│   ├── contracts.py        # 输入输出 / Milvus / 检索契约
-│   ├── chunk_ids.py        # chunk_id 与 chunk_uid
-│   ├── services/           # Embedding、LLM、Milvus、PDF 解析
-│   ├── ingestion/          # Source / Transform / Sink / Pipeline / CLI
+│   ├── engine.py           # PublicKnowledgeRAG 统一门面
+│   ├── ingestion/          # PDF/CSV 解析、清洗、切片、入库
 │   ├── retrieval/          # 混合检索、RRF、Reranker、降级
-│   └── generation/         # Prompt、上下文、问答链、引用
-├── scripts/                # 评估、报告、运维脚本
-├── test/                   # 单元测试 + 诊断脚本
-├── docker/
-│   └── mysql/              # MySQL 容器配置（init/01-schema.sql 是建表脚本）
-├── milvus/                 # Milvus docker-compose（volumes/ 数据不入仓）
-├── docs/                   # 项目文档、审计报告
+│   ├── generation/         # Prompt、上下文、LCEL 问答链
+│   └── guardrails/         # 引用校验（R1-R7）
+├── evals/                  # 评测代码 + 金标数据
+│   ├── datasets/golden/    # 金标集（router / price / agent / file）+ fixtures
+│   └── runners/  metrics/  # 评测执行器与指标
+├── tests/                  # pytest（单元 / 契约 / 诊断脚本；legacy/ 为冻结归档）
+├── scripts/                # 评估、报告、运维、CI 门禁（scripts/ci/local_ci.py）
+├── deploy/                 # 统一部署收口
+│   ├── api/                # 主程序镜像 + compose（含 prod 覆盖层）
+│   ├── docker/             # 本地基建：mysql / infra(pg+redis)
+│   ├── milvus/             # 本地 Milvus compose（volumes/ 不入仓）
+│   ├── langfuse/  mineru/  models/  web/  ops/
+│   └── deploy.sh           # 服务器侧部署脚本
+├── frontend/               # 前端独立工程（Vite + React 19 + TS）
+├── docs/                   # 架构、执行计划、复盘
+├── DATA/                   # 运行时数据（不入仓，仅放行评测金标）
 ├── requirements.txt
 ├── .env.example            # 环境变量模板
 ├── .gitignore
-└── AGENTS.md / CLAUDE.md   # 给 AI 助手的项目说明
+└── AGENTS.md / CLAUDE.md / CONTRIBUTING.md
 ```
 
 ---

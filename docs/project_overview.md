@@ -10,7 +10,7 @@
 
 | 版本 | 日期 | 更新人 | 核心修改内容 |
 |------|------|--------|-------------|
-| v4.0 | 2026-08-15 | 项目组 | 同步代码结构全面审计与重构（详见 [docs/code_structure_audit_2026-08-15.md](file:///d:/DEMO/zhaotoubiao_demo/docs/code_structure_audit_2026-08-15.md)）：`price_inquiry.py`（3,152 行单体）拆分为 11 模块的包 `agent/nodes/price_inquiry/`；P0 死代码清理（净删约 400 行、修复 15 处硬编码数据库口令、pyflakes 告警归零、FULLTEXT_AND 无效阶段移除）；新增 `public_kb/llm_factory.py` 统一三处 LLM 构造；引用溯源体系（`chunk_ids.py` / `citations.py`，内联【来源N】标记 + R1-R7 校验）；评测脚本族去重（`eval_common` / `eval_report_common` / `report_html` / `report_markdown`）；产品线下线（`product_query` 子路由移除，产品专用字段清理）；历史脚本归档（`archive/`、`scripts/archive/`、`test/legacy/`）；更新目录结构、检索降级链、连接池、配置项、测试清单、技术债务台账（新增 TD-11）与决策记录（AD-13/AD-14） |
+| v4.0 | 2026-08-15 | 项目组 | 同步代码结构全面审计与重构（详见 [docs/code_structure_audit_2026-08-15.md](file:///d:/DEMO/zhaotoubiao_demo/docs/code_structure_audit_2026-08-15.md)）：`price_inquiry.py`（3,152 行单体）拆分为 11 模块的包 `agent/nodes/price_inquiry/`；P0 死代码清理（净删约 400 行、修复 15 处硬编码数据库口令、pyflakes 告警归零、FULLTEXT_AND 无效阶段移除）；新增 `public_kb/llm_factory.py` 统一三处 LLM 构造；引用溯源体系（`chunk_ids.py` / `citations.py`，内联【来源N】标记 + R1-R7 校验）；评测脚本族去重（`eval_common` / `eval_report_common` / `report_html` / `report_markdown`）；产品线下线（`product_query` 子路由移除，产品专用字段清理）；历史脚本归档（`archive/`、`scripts/archive/`、`tests/legacy/`）；更新目录结构、检索降级链、连接池、配置项、测试清单、技术债务台账（新增 TD-11）与决策记录（AD-13/AD-14） |
 | v3.0 | 2026-08-14 | 项目组 | 同步项目演进：新增 `cloud_sync/` 云端同步包（阿里云迁移工具链）与部署章节 7.5，记录第一阶段云端写入验证结果（public_kb 29,729 条 + mysql_price_semantic 77,597 条）；补充 `public_kb` CSV 政策语料入库流水线（csv_loader / process_csv）；记录 P0-11 模糊匹配防范体系与 P0-12 项目编号检测修复；更新依赖版本至 requirements.txt 实际值（langchain-core <0.5.0、langchain-openai >=1.0.0、langchain-milvus >=0.4.0、tiktoken <0.9.0）；新增配置项（SQL 查询超时 15s、节点总超时 45s、语义自举开关）；更新目录结构、测试清单、技术债务台账（TD-05/TD-06、新增 TD-10）与决策记录（AD-11/AD-12） |
 | v2.0 | 2026-08-11 | 项目组 | 重构文档框架：新增"部署与发布流程""常见问题排查指南""技术债务台账""核心技术选型决策记录""关键接口依赖说明""权限配置清单"六大专项章节；更新价格询价模块至 ztb_clean 统一数据源架构；更新 Milvus 混合检索参数；补充版本更新记录；逐条校验所有命令、链接与配置项至当前生产环境值 |
 | v1.0 | 2026-08-05 | 项目组 | 初版，涵盖项目概述、技术栈清单、目录结构、核心工作流、数据源与检索策略、环境搭建、维护扩展建议 |
@@ -34,7 +34,7 @@
    - 3.2 [agent/ — LangGraph Agent 骨架](#32-agent--langgraph-agent-骨架)
    - 3.3 [public_kb/ — 公共知识库 RAG 引擎](#33-public_kb--公共知识库-rag-引擎)
    - 3.4 [cloud_sync/ — 云端数据同步包](#34-cloud_sync--云端数据同步包)
-   - 3.5 [test/ — 工具脚本集合](#35-test--工具脚本集合)
+   - 3.5 [tests/ — 工具脚本集合](#35-test--工具脚本集合)
    - 3.6 [数据目录](#36-数据目录)
    - 3.7 [配置文件](#37-配置文件)
 4. [核心业务模块逻辑梳理](#4-核心业务模块逻辑梳理)
@@ -211,7 +211,7 @@ zhaotoubiao_demo/
 ├── agent/                  # LangGraph Agent 骨架（核心）
 ├── public_kb/              # 公共知识库 RAG 引擎
 ├── cloud_sync/             # 云端数据同步包（Milvus + Redis 迁移，见 §3.4）
-├── test/                   # 工具脚本与测试集合（见 §3.5，历史诊断脚本见 test/legacy/）
+├── tests/                   # 工具脚本与测试集合（见 §3.5，历史诊断脚本见 tests/legacy/）
 ├── scripts/                # 评估与运维脚本（含 scripts/archive/ 归档区；gen_test_sets.py 在此）
 ├── milvus/                 # Milvus Docker 部署
 ├── deploy/docker/mysql/           # 本地 MySQL Docker 部署（可选）
@@ -230,7 +230,7 @@ zhaotoubiao_demo/
 
 > **说明（2026-12-08 结构治理）**：根目录 `archive/` 已删除（`migrate_milvus_cloud.py`、
 > `rebuild_and_verify.py` 由 Git 历史存档）；`generate_test_sets.py` 已移入 `scripts/gen_test_sets.py`；
-> `组件工作机制.md` 已移入 `docs/`。历史脚本仍分别保留在 `scripts/archive/` 与 `test/legacy/`。
+> `组件工作机制.md` 已移入 `docs/`。历史脚本仍分别保留在 `scripts/archive/` 与 `tests/legacy/`。
 
 ### 3.2 `agent/` — LangGraph Agent 骨架
 
@@ -384,20 +384,20 @@ python -m cloud_sync schema        # 仅同步 Milvus schema/索引
 | 全量幂等 | 目标集合先 drop 再重建，可安全重跑 |
 | 增量策略 | auto_id 集合按主键水位线（支持断点续传、源重建自动退化为全量）；非 auto_id 集合按主键集合对账；Redis 按 DUMP 摘要差异 |
 | 校验维度 | 行数一致 + 主键集合一致 + 全量指纹多重集一致 |
-| 测试 | `test/test_cloud_sync.py`（unittest，含本地 Milvus 集成冒烟测试） |
+| 测试 | `tests/test_cloud_sync.py`（unittest，含本地 Milvus 集成冒烟测试） |
 | 关联文档 | 《Milvus与MySQL数据库阿里云迁移可行性分析报告_20260813.md》《cloud_sync_test_report.md》 |
 
-### 3.5 `test/` — 工具脚本集合
+### 3.5 `tests/` — 工具脚本集合
 
 **活跃诊断工具**（2026-08-15 结构审计后精简为 4 个 + 共享公共层）：
 
 | 工具脚本 | 命令示例 | 用途 |
 |---------|---------|------|
 | `_diag_common.py` | 被各诊断脚本引用 | 共享 MySQL 连接工厂 `get_connection()` |
-| `db_explorer.py` | `python test/db_explorer.py --overview` | 快速浏览所有数据库的表数量/行数/大小 |
-| `explain_sql.py` | `python test/explain_sql.py --db <DB> --sql "<SQL>"` | 执行 EXPLAIN ANALYZE，检测全表扫描 |
-| `create_fulltext_indexes.py` | `python test/create_fulltext_indexes.py --dry-run` | 自动创建 FULLTEXT 索引 |
-| `profile_node_price.py` | `python test/profile_node_price.py` | 对 price_inquiry 节点执行一次端到端 profile |
+| `db_explorer.py` | `python tests/db_explorer.py --overview` | 快速浏览所有数据库的表数量/行数/大小 |
+| `explain_sql.py` | `python tests/explain_sql.py --db <DB> --sql "<SQL>"` | 执行 EXPLAIN ANALYZE，检测全表扫描 |
+| `create_fulltext_indexes.py` | `python tests/create_fulltext_indexes.py --dry-run` | 自动创建 FULLTEXT 索引 |
+| `profile_node_price.py` | `python tests/profile_node_price.py` | 对 price_inquiry 节点执行一次端到端 profile |
 
 **自动化测试**（mock 内部函数，无需真实 DB/LLM，两种运行方式均可）：
 
@@ -413,10 +413,10 @@ python -m cloud_sync schema        # 仅同步 Milvus schema/索引
 
 **评测脚本**（位于 `scripts/`，见 [run_three_core_evaluation.py](file:///d:/DEMO/zhaotoubiao_demo/scripts/run_three_core_evaluation.py)、[run_knowledge_citation_eval.py](file:///d:/DEMO/zhaotoubiao_demo/scripts/run_knowledge_citation_eval.py)）：三大核心模块评测与引用溯源评测（需真实 Milvus + LLM），输出写入 `test_report/`。共享骨架已抽取至 `eval_common.py` / `eval_report_common.py`；旧 text2sql 评测管线（`run_evaluation.py` / `generate_report.py`）已归档至 `scripts/archive/`。
 
-**历史遗留脚本**：数据准备阶段的诊断/迁移脚本（`scan_tables.py`、`scan_export_csv.py`、`profile_current_price.py`、`_step*` 迁移步骤、`export_samples.py` 等）已归档至 `test/legacy/`，不参与当前工作流。
+**历史遗留脚本**：数据准备阶段的诊断/迁移脚本（`scan_tables.py`、`scan_export_csv.py`、`profile_current_price.py`、`_step*` 迁移步骤、`export_samples.py` 等）已归档至 `tests/legacy/`，不参与当前工作流。
 
 ```powershell
-python -m pytest test/ -v                  # pytest 方式
+python -m pytest tests/ -v                  # pytest 方式
 python -m unittest discover -s test -v     # 标准库方式
 ```
 
@@ -553,7 +553,7 @@ node.py（入口 + 三层查询守卫 + 引导话术）
   4. 中台湾控 — `bid_project` 检索词白名单过滤（`_build_search_term`）；
   5. 后置回溯 — 召回结果与查询实体匹配校验；`company_penalty` 查询由 LIKE 模糊匹配改为精确匹配。
 
-回归测试：`test/test_p0_11_guard.py`、`test/test_p0_11_full_recall_fix.py`、`test/test_p0_12_project_number_detection.py`。
+回归测试：`tests/test_p0_11_guard.py`、`tests/test_p0_11_full_recall_fix.py`、`tests/test_p0_12_project_number_detection.py`。
 
 ### 4.5 通用对话模块 (general_chat)
 
@@ -625,7 +625,7 @@ ngram_token_size=2       # 中文双字分词
 ft_min_word_len=1        # 最小词长
 ```
 
-**索引 DDL**（参考 [test/recommended_indexes.sql](file:///d:/DEMO/zhaotoubiao_demo/test/recommended_indexes.sql)）：
+**索引 DDL**（参考 [tests/recommended_indexes.sql](file:///d:/DEMO/zhaotoubiao_demo/test/recommended_indexes.sql)）：
 ```sql
 ALTER TABLE `bidding_information_dai`.`notifications`
     ADD FULLTEXT INDEX `ft_notifications_project_name_title_content`
@@ -1004,7 +1004,7 @@ pip install -r requirements.txt --force-reinstall
 python -c "import pymysql; conn=pymysql.connect(host='192.168.10.120',user='iflytek',password='<PWD>',database='ztb_clean'); cur=conn.cursor(); cur.execute('SELECT COUNT(*) FROM bid_project'); print('bid_project rows:', cur.fetchone()[0]); conn.close()"
 
 # 2. 检查 FULLTEXT 索引
-python test/explain_sql.py --db ztb_clean --sql "SELECT * FROM bid_project WHERE MATCH(project_name) AGAINST('+智慧交通' IN BOOLEAN MODE) LIMIT 5"
+python tests/explain_sql.py --db ztb_clean --sql "SELECT * FROM bid_project WHERE MATCH(project_name) AGAINST('+智慧交通' IN BOOLEAN MODE) LIMIT 5"
 
 # 3. 检查 Milvus 语义集合
 python -c "from pymilvus import MilvusClient; c=MilvusClient(uri='http://localhost:19530'); print('collections:', c.list_collections()); print('mysql_price_semantic rows:', c.query(collection_name='mysql_price_semantic', filter='pk >= 0', output_fields=['count(*)']) if 'mysql_price_semantic' in c.list_collections() else 'N/A')"
@@ -1043,7 +1043,7 @@ SHOW VARIABLES LIKE 'ft_min_word_len';
 
 **解决方案**：
 ```powershell
-python test/create_fulltext_indexes.py
+python tests/create_fulltext_indexes.py
 ```
 
 ### 8.4 性能类
@@ -1052,7 +1052,7 @@ python test/create_fulltext_indexes.py
 
 **排查**：
 ```powershell
-python test/profile_node_price.py
+python tests/profile_node_price.py
 ```
 
 观察 `[SQL_PROFILE]` 日志中的各阶段耗时，定位瓶颈：
@@ -1075,15 +1075,15 @@ python -c "from openai import OpenAI; c=OpenAI(api_key='sk-xxx',base_url='https:
 
 | 场景 | 工具/命令 |
 |------|----------|
-| SQL 性能分析 | `python test/explain_sql.py --db ztb_clean --sql "<SQL>"` |
-| 全链路性能剖析 | `python test/profile_node_price.py` |
-| 数据库概览 | `python test/db_explorer.py --overview` |
-| FULLTEXT 索引检查 | `python test/create_fulltext_indexes.py --dry-run` |
+| SQL 性能分析 | `python tests/explain_sql.py --db ztb_clean --sql "<SQL>"` |
+| 全链路性能剖析 | `python tests/profile_node_price.py` |
+| 数据库概览 | `python tests/db_explorer.py --overview` |
+| FULLTEXT 索引检查 | `python tests/create_fulltext_indexes.py --dry-run` |
 | Milvus 集合状态 | Attu 面板: `http://localhost:3000` |
 | Docker 日志 | `docker logs milvus-standalone --tail 100` |
 | Agent 调试日志 | `python -m agent --question "..." --verbose` |
 | 云端同步一致性校验 | `python -m cloud_sync verify` |
-| 全量自动化测试 | `python -m pytest test/ -v` 或 `python -m unittest discover -s test -v` |
+| 全量自动化测试 | `python -m pytest tests/ -v` 或 `python -m unittest discover -s test -v` |
 
 ---
 
@@ -1286,8 +1286,8 @@ class AgentState(TypedDict, total=False):
 | 文本怎么切片存储的 | [public_kb/chunker.py](file:///d:/DEMO/zhaotoubiao_demo/public_kb/chunker.py) |
 | 配置与超时参数 | [public_kb/config.py](file:///d:/DEMO/zhaotoubiao_demo/public_kb/config.py)（Settings dataclass + CitationRuleConfig） |
 | Milvus 怎么连接的 | [public_kb/milvus_store.py](file:///d:/DEMO/zhaotoubiao_demo/public_kb/milvus_store.py) |
-| 有哪些推荐索引 | [test/recommended_indexes.sql](file:///d:/DEMO/zhaotoubiao_demo/test/recommended_indexes.sql) |
-| 数据库概览 | `python test/db_explorer.py --overview` |
+| 有哪些推荐索引 | [tests/recommended_indexes.sql](file:///d:/DEMO/zhaotoubiao_demo/test/recommended_indexes.sql) |
+| 数据库概览 | `python tests/db_explorer.py --overview` |
 | Docker Compose 配置 | [deploy/milvus/docker-compose.yml](file:///d:/DEMO/zhaotoubiao_demo/deploy/milvus/docker-compose.yml) |
 | 云端同步怎么做的 | [cloud_sync/milvus_sync.py](file:///d:/DEMO/zhaotoubiao_demo/cloud_sync/milvus_sync.py)、[docs/cloud_sync_test_report.md](file:///d:/DEMO/zhaotoubiao_demo/docs/cloud_sync_test_report.md) |
 | 阿里云迁移方案与排期 | [docs/Milvus与MySQL数据库阿里云迁移可行性分析报告_20260813.md](file:///d:/DEMO/zhaotoubiao_demo/docs/Milvus与MySQL数据库阿里云迁移可行性分析报告_20260813.md) |
@@ -1297,4 +1297,4 @@ class AgentState(TypedDict, total=False):
 | 引用溯源评测怎么跑 | [scripts/run_knowledge_citation_eval.py](file:///d:/DEMO/zhaotoubiao_demo/scripts/run_knowledge_citation_eval.py) |
 | 代码结构审计与重构记录 | [docs/code_structure_audit_2026-08-15.md](file:///d:/DEMO/zhaotoubiao_demo/docs/code_structure_audit_2026-08-15.md) |
 | 产品线下线标记 | [scripts/product_line_deprecation.sql](file:///d:/DEMO/zhaotoubiao_demo/scripts/product_line_deprecation.sql) |
-| 新测试入口 | [test/test_p0_11_guard.py](file:///d:/DEMO/zhaotoubiao_demo/test/test_p0_11_guard.py)、[test/test_p0_12_project_number_detection.py](file:///d:/DEMO/zhaotoubiao_demo/test/test_p0_12_project_number_detection.py)、[test/test_citation_tracing.py](file:///d:/DEMO/zhaotoubiao_demo/test/test_citation_tracing.py)、[test/test_cloud_sync.py](file:///d:/DEMO/zhaotoubiao_demo/test/test_cloud_sync.py) |
+| 新测试入口 | [tests/test_p0_11_guard.py](file:///d:/DEMO/zhaotoubiao_demo/test/test_p0_11_guard.py)、[tests/test_p0_12_project_number_detection.py](file:///d:/DEMO/zhaotoubiao_demo/test/test_p0_12_project_number_detection.py)、[tests/test_citation_tracing.py](file:///d:/DEMO/zhaotoubiao_demo/test/test_citation_tracing.py)、[tests/test_cloud_sync.py](file:///d:/DEMO/zhaotoubiao_demo/test/test_cloud_sync.py) |

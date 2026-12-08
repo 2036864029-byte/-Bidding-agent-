@@ -1,4 +1,4 @@
-"""Phase A A5 黄金页对页级保真回归（test/golden/pages/quanshu.json）。
+"""Phase A A5 黄金页对页级保真回归（tests/golden/pages/quanshu.json）。
 
 黄金页对 = 从《全书》抽的代表页「页 → 当前抽取层输出」，覆盖通用页型（双栏/
 单栏/章首页/条首页/页眉泄漏页/前置页/末页）。任何抽取/清洗改动不得改变这些页
@@ -19,7 +19,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF_DIR = ROOT / "DATA" / "raw_data" / "law_pdf"
-GOLDEN_PATH = ROOT / "test" / "golden" / "pages" / "quanshu.json"
+GOLDEN_PATH = ROOT / "tests" / "golden" / "pages" / "quanshu.json"
 QUANSHU = (
     "中华人民共和国招标投标法律法规全书：含相关政策 "
     "(法律法规出版社法规中心) (Z-Library)(OCR).pdf"

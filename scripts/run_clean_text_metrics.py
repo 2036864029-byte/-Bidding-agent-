@@ -2,7 +2,7 @@
 """文本级保真回归脚本（Phase A A5）— 抽取层指标 vs 提交基线。
 
 对照 `docs/plan1/数据修复/数据解析质量评估报告_20260904.md` 的基线数字，对
-handoff 三本电子书跑「当前抽取层（after）」指标，与 `test/golden/
+handoff 三本电子书跑「当前抽取层（after）」指标，与 `tests/golden/
 clean_text_metrics.json`（提交基线）比对，指标不劣化才算通过——任何抽取/清洗
 改动必须过保真比对（正面回应「几百个测试没守住质量」：既有单测守行为/形状，
 本脚本守内容保真）。
@@ -50,7 +50,7 @@ from public_kb.ingestion.normalizers.pdf.pdf_page_profile import build_page_prof
 from public_kb.ingestion.normalizers.pdf.pdf_two_column_reflow import reflow_two_columns
 
 PDF_DIR = Path("DATA/raw_data/law_pdf")
-BASELINE = ROOT / "test" / "golden" / "clean_text_metrics.json"
+BASELINE = ROOT / "tests" / "golden" / "clean_text_metrics.json"
 
 BOOKS = {
     "全书": "中华人民共和国招标投标法律法规全书：含相关政策 (法律法规出版社法规中心) (Z-Library)(OCR).pdf",
