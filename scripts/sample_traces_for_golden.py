@@ -10,7 +10,7 @@
 
     # 2) 人工复核候选文件（补 key_entities、订正 expected_*、置 review_status=reviewed）
 
-    # 3) 合并：把复核过的候选追加进 eval/agent_golden_set.json（去重）
+    # 3) 合并：把复核过的候选追加进 evals/datasets/golden/agent_golden_set.json（去重）
     python scripts/sample_traces_for_golden.py --merge test_report/trace_golden_candidates.json
 """
 from __future__ import annotations

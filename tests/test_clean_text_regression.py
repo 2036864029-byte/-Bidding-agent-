@@ -1,4 +1,4 @@
-"""Phase A A5 保真回归门禁（test/golden/clean_text_metrics.json 提交基线）。
+"""Phase A A5 保真回归门禁（tests/golden/clean_text_metrics.json 提交基线）。
 
 任何抽取/清洗改动必须过文本级保真比对（对照评估报告指标：页眉残留/页码残留/
 正文首行丢失）。主测试书 = 《全书》（A6 策略：主书达标是必要条件，泛化集由
@@ -19,7 +19,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF_DIR = ROOT / "DATA" / "raw_data" / "law_pdf"
-BASELINE_PATH = ROOT / "test" / "golden" / "clean_text_metrics.json"
+BASELINE_PATH = ROOT / "tests" / "golden" / "clean_text_metrics.json"
 QUANSHU = (
     "中华人民共和国招标投标法律法规全书：含相关政策 "
     "(法律法规出版社法规中心) (Z-Library)(OCR).pdf"

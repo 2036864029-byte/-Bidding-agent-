@@ -47,7 +47,7 @@ AGENTS.md 里只保留硬规则摘要，细节都在这里。
 
 - **现象**：141 个测试文件在 **collection** 阶段 `ModuleNotFoundError: No module named 'core.config'`
 - **根因**：CI 用 `uv run pytest`（**console script**），它**不把 CWD 放进 `sys.path`**；
-  pytest 的 `prepend` 导入模式于是把 `test/` 插到最前 → `import core` 命中 **`test/core/`**
+  pytest 的 `prepend` 导入模式于是把 `tests/` 插到最前 → `import core` 命中 **`tests/core/`**
   （没有 `__init__.py`，但仍是 namespace 包）→ `core.config` 不存在。
 - **为什么本地绿**：`scripts/ci/local_ci.py` 用的是 `python -m pytest`，CWD 天然在 `sys.path` 里。
 - **修法**：`pyproject.toml` 的 `[tool.pytest.ini_options]` 加 `pythonpath = ["."]`（`c969f36`），
@@ -59,7 +59,7 @@ AGENTS.md 里只保留硬规则摘要，细节都在这里。
   `MilvusException: Fail connecting to server on 127.0.0.1:19531`
 - **根因 A**：用例只打桩了 `kb_search`，而 `_retrieve_node` 按 `settings.kb_light_decompose`
   **二选一**，该开关**默认 True** → 实际走 `kb_search_expanded` → 真去连 Milvus。
-  （仓库自己早在 `test/_support/fakes.py:125` 把这个坑写下来了，还有 `KB_SEARCH_ENTRY_POINTS`
+  （仓库自己早在 `tests/_support/fakes.py:125` 把这个坑写下来了，还有 `KB_SEARCH_ENTRY_POINTS`
   这个常量；本用例没用它。）
 - **为什么本地绿**：本机 Milvus 在跑，真检索"恰好"返回、用例照样过 —— **方向相反的依赖**：
   服务不在时才红，服务在时反而绿。
@@ -68,7 +68,7 @@ AGENTS.md 里只保留硬规则摘要，细节都在这里。
 - **现象 B（17 例）**：`openai.OpenAIError: Missing credentials. Please pass an api_key ...`
 - **根因 B**：`ChatOpenAI` / `OpenAIEmbeddings` 在**构造期**就要 api_key；这批用例没有打桩也没有占位凭据。
 - **为什么本地绿**：本机 `.env` 里有真 key，构造期永不报错 —— 而 `.env` 被 gitignore，CI 里**不存在**。
-- **修法**：`test/conftest.py` 的 `_hermetic_backends` 里补占位凭据
+- **修法**：`tests/conftest.py` 的 `_hermetic_backends` 里补占位凭据
   （`LLM_API_KEY` / `EMBEDDING_API_KEY` / `OPENAI_API_KEY`，**只在缺失时补**，不覆盖本地真 key）（`5482b03`）。
 
 ### 第 4 层：质量门禁对跨平台噪声零容忍 → 覆盖率棘轮失败
@@ -94,9 +94,9 @@ AGENTS.md 里只保留硬规则摘要，细节都在这里。
 | **R6** | **GitHub 的 Re-run 只验抖动**：它固定重跑当时那个提交 | 会误判"明明改好了还是红" |
 
 R3 的仓库出处（写代码前先读）：
-- `test/conftest.py` 头注释 —— 网络闸门为什么必须在第一个 fixture
-- `test/_support/fakes.py:125` —— 为什么必须一次补两个检索入口
-- `test/conftest.py::_hermetic_backends` —— 后端/凭据为什么必须钉死
+- `tests/conftest.py` 头注释 —— 网络闸门为什么必须在第一个 fixture
+- `tests/_support/fakes.py:125` —— 为什么必须一次补两个检索入口
+- `tests/conftest.py::_hermetic_backends` —— 后端/凭据为什么必须钉死
 
 ---
 
@@ -104,12 +104,12 @@ R3 的仓库出处（写代码前先读）：
 
 ```powershell
 # ① 两种调用方式都要过（CI 用前者，local_ci 用后者）
-.venv\Scripts\python.exe -m pytest test/ -q --no-cov
-uv run --no-sync pytest test/ -q --no-cov
+.venv\Scripts\python.exe -m pytest tests/ -q --no-cov
+uv run --no-sync pytest tests/ -q --no-cov
 
 # ② 藏起 .env（等价 CI 里没有 .env）再跑一遍
 Rename-Item .env .env.hidden
-.venv\Scripts\python.exe -m pytest test/ -q --no-cov
+.venv\Scripts\python.exe -m pytest tests/ -q --no-cov
 Rename-Item .env.hidden .env
 
 # ③ 本地门禁全跑（= CI 的 4 个 job）
@@ -124,7 +124,7 @@ docker run --rm -v "${PWD}:/app" -v "<空文件>:/app/.env:ro" -w /app `
   -e UV_PYTHON=3.12 -e UV_DEFAULT_INDEX=https://pypi.org/simple `
   -e UV_PROJECT_ENVIRONMENT=/tmp/venv -e UV_CACHE_DIR=/cache `
   ghcr.io/astral-sh/uv:python3.12-bookworm-slim `
-  sh -c "uv sync --frozen --group dev -q && uv run --no-sync pytest test/ -q --cov=..."
+  sh -c "uv sync --frozen --group dev -q && uv run --no-sync pytest tests/ -q --cov=..."
 ```
 
 **注意**：只挂载仓库而**不**遮住 `.env`，还原度不够 —— 17 例 `Missing credentials` 会继续被掩盖。
@@ -138,7 +138,7 @@ uv sync 失败？
 ├─ 是 → 先看 runner 的 Python 版本（requires-python 有没有上界？CI 有没有钉 UV_PYTHON？）
 │        再看包有没有该 Python 的 wheel（tiktoken/PyO3 这类 Rust 扩展最容易出事）
 └─ 否 → pytest 收集期错误？
-        ├─ 是 → 大概率是导入路径：pytest vs python -m、test/ 遮蔽同名包（pythonpath 是否有？）
+        ├─ 是 → 大概率是导入路径：pytest vs python -m、tests/ 遮蔽同名包（pythonpath 是否有？）
         └─ 否 → pytest 运行期错误？
                 ├─ 是 → 看错在「连不上某服务」还是「缺凭据」→ 都是测试不 hermetic
                 └─ 否 → 门禁阈值（覆盖率/风格棘轮）→ 看是不是跨平台噪声

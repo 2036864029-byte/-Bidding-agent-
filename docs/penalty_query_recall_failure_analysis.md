@@ -2,7 +2,7 @@
 
 > **文档定位**：针对 `项城市魅翔商贸有限公司有没有不良记录？` 查询返回无关企业（company_info 记录）而非处罚记录（company_penalty 记录）的全面排查
 >
-> **关联文件**：`agent/nodes/price_inquiry.py`、`docker/mysql/init/01-schema.sql`、`agent/nodes/output_templates.py`
+> **关联文件**：`agent/nodes/price_inquiry.py`、`deploy/docker/mysql/init/01-schema.sql`、`agent/nodes/output_templates.py`
 >
 > **证据来源**：终端 Terminal 1-415 日志 + 代码静态分析
 >

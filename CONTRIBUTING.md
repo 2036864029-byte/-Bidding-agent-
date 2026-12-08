@@ -121,7 +121,7 @@ git pull origin main
 git checkout -b feat/optimize-router-prompt
 
 # 3. 改代码：用 VS Code 打开 agent/router.py，修改路由 prompt# 4. 跑相关测试
-pytest test/test_sub_route.py -v
+pytest tests/test_sub_route.py -v
 
 # 5. 暂存 + 提交
 git status
@@ -153,7 +153,7 @@ git push origin feat/optimize-router-prompt
 | `fix/xxx` | 修 bug | `fix/recall-empty-result` |
 | `docs/xxx` | 文档/注释 | `docs/update-readme` |
 | `refactor/xxx` | 重构（不改外部行为） | `refactor/extract-price-builder` |
-| `test/xxx` | 加测试 | `test/cover-router-edge-cases` |
+| `tests/xxx` | 加测试 | `tests/cover-router-edge-cases` |
 | `chore/xxx` | 杂项（依赖、CI 配置） | `chore/upgrade-pymilvus` |
 
 **命名规则**：
@@ -308,20 +308,40 @@ git branch -d feat/xxx              # -d 安全（未合并会拒绝）；-D 强
 
 ---
 
-## 六、测试规范
+## 六、目录与模块放置规则
 
-### 6.1 改了什么 → 跑什么
+> 这一节是**机械可校验的**（`tests/core/test_structure_policy.py`）：白名单变更必须出现在 PR diff 里。
+> 由来与背景见 `docs/execution_plans/architecture_realignment_execution_plan_20261208.md`。
+
+1. **新代码优先放进已有包**：`core`（平台层）/ `agent` / `api` / `channels` / `orchestration` /
+   `price_engine` / `public_kb` / `evals`。
+2. **要新增顶层目录**，PR 描述必须回答「为什么不能放进已有包」，并在 `docs/execution_plans/`
+   留一条决策记录。历史上 99 天里顶层目录从 8 个长到 19 个、零删除零重命名，就是这样长出来的。
+3. **数据只允许一个根目录**（当前 `DATA/`，由 `settings.DATA_DIR` 唯一定义）。新增数据目录必须复用
+   该常量，不得在代码里再手写路径 —— 云端 `DATA/` 是 bind mount（`/app/DATA/checkpoints.sqlite`
+   存会话记忆），路径写错不会报错，只会静默丢数据。
+4. **目录名不得与任何顶层包同名**。历史事故：`tests/core/` 遮蔽了 `core/`，CI 收集期直接
+   141 条 `No module named 'core.config'`（见 `docs/踩坑_本地绿CI红.md` R2）。
+5. **评测金标/标注资产必须入库**（`.gitignore` 已按目录白名单放行 `evals/` 与 `DATA/eval_*`）。
+   金标数据统一在 `evals/datasets/golden/`，路径常量见 `evals/datasets/paths.py`。
+   新增数据集目录时同步加白名单，否则等于没入库 —— 曾因此静默丢掉 4 个人工标注文件。
+
+---
+
+## 七、测试规范
+
+### 7.1 改了什么 → 跑什么
 
 | 改了哪部分 | 必跑测试 |
 |---|---|
-| `agent/router.py` | `pytest test/test_sub_route.py -v` |
-| `agent/nodes/price_inquiry/` 任何文件 | `pytest test/test_recall_optimization.py test/test_bug_repairs.py -v` + 改 SQL 跑 `python test/explain_sql.py --db ztb_clean --sql "<SQL>"` |
-| `agent/nodes/knowledge_qa.py` | `pytest test/test_citation_tracing.py -v` |
+| `agent/router.py` | `pytest tests/test_sub_route.py -v` |
+| `agent/nodes/price_inquiry/` 任何文件 | `pytest tests/test_recall_optimization.py tests/test_bug_repairs.py -v` + 改 SQL 跑 `python tests/explain_sql.py --db ztb_clean --sql "<SQL>"` |
+| `agent/nodes/knowledge_qa.py` | `pytest tests/test_citation_tracing.py -v` |
 | `public_kb/` | `python scripts/run_knowledge_citation_eval.py` |
 | 任何 node 的 prompt | `python -m agent --question "<相关问题>" --verbose` 至少 3 轮 |
-| 任何 SQL | 必跑 EXPLAIN + 全量 `pytest test/ -v` |
+| 任何 SQL | 必跑 EXPLAIN + 全量 `pytest tests/ -v` |
 
-### 6.2 提交前自检清单
+### 7.2 提交前自检清单
 
 - [ ] 代码改动对应的测试都跑了
 - [ ] 没有遗留 `print()` / `breakpoint()` / 调试代码
@@ -331,9 +351,9 @@ git branch -d feat/xxx              # -d 安全（未合并会拒绝）；-D 强
 
 ---
 
-## 七、常见任务速查
+## 八、常见任务速查
 
-### 7.1 加一个新的 Agent 节点
+### 8.1 加一个新的 Agent 节点
 
 适用：新增一种业务能力（比如"中标候选人分析"）
 
@@ -347,14 +367,14 @@ git branch -d feat/xxx              # -d 安全（未合并会拒绝）；-D 强
 3. 在 `agent/registry.py` 登记一个 `enabled=True` 的 `CapabilitySpec`，带该能力自己的
    路由原文：`route_desc`（系统提示条目）、`route_tool_doc`（路由 tool 描述）、
    `examples`（few-shot 提问）——router/graph 自动接入
-4. 写测试 `test/test_bid_candidate.py`
+4. 写测试 `tests/test_bid_candidate.py`
 5. 验证：`pytest` 全绿；router 意图集（`scripts/run_router_intent_eval.py`）不降；
-   新增能力的关键词补入 `eval/router_intent_set.json` 后重跑
-6. 跑 `pytest test/ -v`
+   新增能力的关键词补入 `evals/datasets/golden/router_intent_set.json` 后重跑
+6. 跑 `pytest tests/ -v`
 
 详见 [CLAUDE.md §Node interface contract](CLAUDE.md)。
 
-### 7.2 加一个新 PDF 到知识库
+### 8.2 加一个新 PDF 到知识库
 
 ```bash
 # 把 PDF 放到 raw_pdfs/
@@ -367,7 +387,7 @@ python -m public_kb --init --pdf-dir raw_pdfs
 python -c "from public_kb import PublicKnowledgeRAG; PublicKnowledgeRAG().add_pdf('raw_pdfs/new_law.pdf')"
 ```
 
-### 7.3 改一个 prompt
+### 8.3 改一个 prompt
 
 1. 找到对应 node（如 `agent/router.py`）
 2. 改 prompt
@@ -375,16 +395,16 @@ python -c "from public_kb import PublicKnowledgeRAG; PublicKnowledgeRAG().add_pd
 4. 用 `python -m agent --interactive` 手动测 5-10 个真实问题
 5. 在 PR 描述里附上对比结果
 
-### 7.4 修一个 bug
+### 8.4 修一个 bug
 
-1. 复现：写一个失败的测试 `test/test_xxx_bug.py`
+1. 复现：写一个失败的测试 `tests/test_xxx_bug.py`
 2. 跑测试，确认失败（红）
 3. 改代码
 4. 跑测试，确认通过（绿）
 5. 提交：`fix(scope): 修复 xxx 问题`
 6. 在 PR 描述里附上"复现 → 修复"对比
 
-### 7.5 加一个新的 SQL 查询路径
+### 8.5 加一个新的 SQL 查询路径
 
 1. 在 `agent/nodes/price_inquiry/queries.py` 加新函数
 2. 在 `sql_builders.py` 配 SQL 构造
@@ -392,28 +412,28 @@ python -c "from public_kb import PublicKnowledgeRAG; PublicKnowledgeRAG().add_pd
 4. **必须先跑 EXPLAIN**：
 
 ```bash
-python test/explain_sql.py --db ztb_clean --sql "你的 SQL"
+python tests/explain_sql.py --db ztb_clean --sql "你的 SQL"
 ```
 
 确认用了索引（不能全表扫），否则加 FULLTEXT 或调整写法。
 
-5. 加测试 `test/test_xxx_query.py`
+5. 加测试 `tests/test_xxx_query.py`
 
 ---
 
-## 八、排查与急救
+## 九、排查与急救
 
-### 8.1 常见 Git 错误
+### 9.1 常见 Git 错误
 
 | 报错 | 原因 | 解决 |
 |---|---|---|
 | `Permission denied (publickey)` | SSH 没配好 | 重做 §1.1 |
 | `src refspec xxx does not match any` | 没 commit | `git add` + `git commit` |
 | `non-fast-forward` | 远端有你没拉到的 commit | `git pull --rebase origin 分支名` |
-| `CONFLICT (content): Merge conflict` | 合并冲突 | 见 §8.2 |
+| `CONFLICT (content): Merge conflict` | 合并冲突 | 见 §9.2 |
 | `failed to push some refs` | 同上 | 同上 |
 
-### 8.2 合并冲突
+### 9.2 合并冲突
 
 ```bash
 # 1. 拉最新 main 到自己分支
@@ -441,7 +461,7 @@ git push --force-with-lease origin feat/xxx
 # `--force-with-lease` 比 `--force` 安全：拒绝覆盖别人刚 push 的内容
 ```
 
-### 8.3 撤销 / 回退
+### 9.3 撤销 / 回退
 
 | 场景 | 命令 | 说明 |
 |---|---|---|
@@ -452,7 +472,7 @@ git push --force-with-lease origin feat/xxx
 | 撤销最后一次 commit（删除改动） | `git reset --hard HEAD~1` | ⚠️ 改动会丢 |
 | 撤回已 push 的 commit | `git revert HEAD` + `git push` | 生成反向 commit，保留历史 |
 
-### 8.4 🚨 紧急：.env 不小心 push 到远端
+### 9.4 🚨 紧急：.env 不小心 push 到远端
 
 **立即行动**（按顺序）：
 
@@ -477,7 +497,7 @@ git push origin main --force
 - 别 `git add *`（通配符可能匹到 .env）
 - 提交前 `git status` 检查
 
-### 8.5 我改了文件但 git status 显示 clean
+### 9.5 我改了文件但 git status 显示 clean
 
 可能原因：
 
@@ -492,7 +512,7 @@ git branch               # 当前分支
 
 ---
 
-## 九、Code Review 守则
+## 十、Code Review 守则
 
 ### 作为作者
 
@@ -514,7 +534,7 @@ git branch               # 当前分支
 
 ---
 
-## 十、写在最后
+## 十一、写在最后
 
 1. **别怕提 PR**：分支保护 + Squash merge = 任何错误都可回退，唯一的限制是你提交前自测
 2. **不会就问**：卡住比闷头干更省时间——@owner 或群里发问

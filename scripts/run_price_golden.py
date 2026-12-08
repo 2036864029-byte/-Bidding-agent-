@@ -1,6 +1,6 @@
 """price golden 验证脚本（P3 L3 门禁：price golden 指标不降）。
 
-对 eval/price_golden_set.json 逐题**直接调 price_inquiry 节点**（不经 router，
+对 evals/datasets/golden/price_golden_set.json 逐题**直接调 price_inquiry 节点**（不经 router，
 省一次 LLM 调用，隔离 price 行为），记录确定性摘要：sub_route / query_type /
 行数 / 首行签名，落 json 到 test_report/。用于 P3 引擎下沉 / RecallPipeline
 改造前后对拍：before/after 逐题一致 = 行为零漂移。
@@ -71,7 +71,7 @@ def run(path: Path, out: Path) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--set", type=Path, default=ROOT / "eval" / "price_golden_set.json")
+    p.add_argument("--set", type=Path, default=ROOT / "evals" / "datasets" / "golden" / "price_golden_set.json")
     p.add_argument("--out", type=Path, default=ROOT / "test_report" / "price_golden_after.json")
     args = p.parse_args()
     run(args.set, args.out)

@@ -27,6 +27,19 @@ _PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".
 _ENV_PATH = os.path.join(_PROJECT_ROOT, ".env")
 load_dotenv(_ENV_PATH)
 
+#: 运行时数据根目录 —— **全项目唯一来源**（2026-12-08 结构治理 P3）。
+#:
+#: 为什么单列成常量：这个名字原被硬编码在 79 处（本模块 5 处 + 脚本 74 处 +
+#: compose 4 处 + Dockerfile 1 处），改名只能靠 grep 兜底，漏一处就是静默故障。
+#:
+#: ⚠️ 它同时是**云端运行时契约**，改名必须三处同步，否则不会报错、只会丢数据：
+#:   1) 这里（及 scripts/_paths.py）
+#:   2) deploy/api/docker-compose.yml 的 `../../DATA:/app/DATA` 与 `/app/DATA/*`
+#:   3) 服务器 .env 的 `CHECKPOINTER_SQLITE_PATH=/app/DATA/checkpoints.sqlite`
+#: 云端 `CHECKPOINTER_BACKEND=sqlite`，会话记忆就落在这个目录；路径不一致时
+#: Docker 会自动新建空目录并正常启动 —— 每次 redeploy 用户会话记忆归零，日志无报错。
+DATA_DIR = os.path.join(_PROJECT_ROOT, "DATA")
+
 # W3-4 内容安全：默认的有害执行请求关键词（动作导向，见 Settings.safety_harmful_keywords）。
 # 只拦「可执行的有害指令」；不拦合法话题词（围标/串标/行贿受贿/伪造公章罪等
 # "认定/责任"类知识问题——误伤即能力受损）。关键词表可经 env 扩展。
@@ -221,7 +234,7 @@ class Settings:
     # 断点续跑，勿与 DATA 的组织化目录（cleaned_v1 等）混放或提交入库。
     mineru_output_dir: str = field(
         default_factory=lambda: os.path.join(
-            _PROJECT_ROOT, "DATA", "raw_data"
+            DATA_DIR, "raw_data"
         )
     )
 
@@ -343,7 +356,7 @@ class Settings:
         default_factory=lambda: os.getenv(
             "PDF_TIERED_MANIFEST_DIR",
             os.path.join(
-                _PROJECT_ROOT, "DATA", "raw_data", "_pdf_tiered_manifest"
+                DATA_DIR, "raw_data", "_pdf_tiered_manifest"
             ),
         )
     )
@@ -408,13 +421,13 @@ class Settings:
     ingestion_input_dir: str = field(
         default_factory=lambda: os.getenv(
             "INGESTION_INPUT_DIR",
-            os.path.join(_PROJECT_ROOT, "DATA", "input"),
+            os.path.join(DATA_DIR, "input"),
         )
     )
     ingestion_work_dir: str = field(
         default_factory=lambda: os.getenv(
             "INGESTION_WORK_DIR",
-            os.path.join(_PROJECT_ROOT, "DATA", "work"),
+            os.path.join(DATA_DIR, "work"),
         )
     )
 
@@ -995,12 +1008,12 @@ class Settings:
     checkpointer_sqlite_path: str = field(
         default_factory=lambda: os.getenv(
             "CHECKPOINTER_SQLITE_PATH",
-            os.path.join(_PROJECT_ROOT, "DATA", "checkpoints.db"),
+            os.path.join(DATA_DIR, "checkpoints.db"),
         )
     )
     # 跨机共享检查点（C6）：`CHECKPOINTER_BACKEND=postgres` 时必填。
     # 例：postgresql://ztb:ztb_dev_pw@127.0.0.1:5433/ztb_checkpoints
-    # 本地起库：docker compose -f docker/infra/docker-compose.yml up -d
+    # 本地起库：docker compose -f deploy/docker/infra/docker-compose.yml up -d
     checkpointer_postgres_url: str = field(
         default_factory=lambda: os.getenv("CHECKPOINTER_POSTGRES_URL", "")
     )

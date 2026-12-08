@@ -189,7 +189,7 @@ _SUB_ROUTE_MAP = {
 ### 3.3 数据可获取性：⭐⭐⭐⭐⭐（全部就绪）
 
 本次测评已验证：
-- **MySQL `ztb_clean`**：Docker 容器化部署（`docker/mysql/`），3 张表数据完整，行数与报告一致；
+- **MySQL `ztb_clean`**：Docker 容器化部署（`deploy/docker/mysql/`），3 张表数据完整，行数与报告一致；
 - **Milvus `public_kb`**：29,729 条已迁移到云端 `8.130.174.43:19530`（本次测评用本地实例，详见 [milvus_rebuild_feasibility_plan.md](./milvus_rebuild_feasibility_plan.md)）；
 - **Milvus `mysql_price_semantic`**：77,597 条（3 表行级语义镜像，启动时按需自举，见 `semantic.py:_rebuild_mysql_semantic_collection`）；
 - **Embedding 通道**：SiliconFlow API（`bge-large-zh-v1.5` 当前默认，计划升级 `bge-m3`）；
@@ -643,7 +643,7 @@ class RouterDecision(BaseModel):
 | **deepseek-chat** | LLM | temperature=0，60s 超时 |
 | **bge-large-zh-v1.5**（当前）/ **bge-m3**（计划） | Embedding | SiliconFlow API |
 | **bge-reranker-v2-m3** | Reranker | 激活条件：schema 含 sparse_vector |
-| **Docker MySQL 8.0** | 业务库 | `docker/mysql/` |
+| **Docker MySQL 8.0** | 业务库 | `deploy/docker/mysql/` |
 | **Milvus 2.4** | 向量库 | 旧本地 / 新云端 8.130.174.43 |
 
 ### 7.2 新增 / 复用脚本
@@ -707,7 +707,7 @@ class RouterDecision(BaseModel):
 | **本次测评报告** | [test_report/evaluation_report.md](../test_report/evaluation_report.md) |
 | **public_kb 双向量 + BM25 + 精排方案** | [milvus_rebuild_feasibility_plan.md](./milvus_rebuild_feasibility_plan.md) |
 | **3 本政策 PDF 原文** | [DATA/raw_data/](../DATA/raw_data/) |
-| **1500 条测试集生成脚本** | [generate_test_sets.py](../generate_test_sets.py) |
+| **1500 条测试集生成脚本** | [scripts/gen_test_sets.py](../scripts/gen_test_sets.py) |
 
 ---
 

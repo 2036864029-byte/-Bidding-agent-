@@ -1,7 +1,7 @@
 """P4 router 动态化 byte-equal 回归：生成器输出 == 改动前冻结真值。
 
 真值来自 scripts/freeze_router_golden.py（router 改造前对现状 5 个 route_* tool
-与 ROUTER_SYSTEM_PROMPT 的原样抓取），存 test/golden/。任何注册表路由原文或
+与 ROUTER_SYSTEM_PROMPT 的原样抓取），存 tests/golden/。任何注册表路由原文或
 生成器的改动若改变给 LLM 的字节，此文件即红——把「router 意图集不降」在离线层
 固化成可回归断言。
 """
@@ -19,7 +19,7 @@ from agent.router import (
     tool_intent_map,
 )
 
-GOLDEN = Path(__file__).resolve().parent.parent.parent / "test" / "golden"
+GOLDEN = Path(__file__).resolve().parent.parent.parent / "tests" / "golden"
 
 
 def _default_caps():

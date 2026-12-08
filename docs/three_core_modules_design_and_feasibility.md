@@ -2,7 +2,7 @@
 
 > 前置依赖：[vague_query_improvement_feasibility_report.md](./vague_query_improvement_feasibility_report.md)（v2，产品线砍除决策）
 > 评估对象：company_info（38,911 行）、company_penalty（1,805 行）、bid_project（17,742 行）
-> 数据来源：`raw_tables/` CSV 字段完整性核查 + `docker/mysql/init/01-schema.sql` 索引审计
+> 数据来源：`raw_tables/` CSV 字段完整性核查 + `deploy/docker/mysql/init/01-schema.sql` 索引审计
 > 评估时间：2026-08-10
 
 ---

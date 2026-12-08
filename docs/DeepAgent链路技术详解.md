@@ -500,7 +500,7 @@ entry = with_output_guardrails(_with_fallback(ns.entry))
 | 重复调用样本数 | 同 `(tool, query)` 出现 ≥2 次 |
 | 端到端耗时均值 | 全流程墙钟时间 |
 | 工具选择 P/R/F1 | 对照 `expected_tools`（弱标注，规则派生） |
-| 有序覆盖 / 严格等序 | 对照 `expected_sequence`（`eval/agent_golden_set.json` 人工金标） |
+| 有序覆盖 / 严格等序 | 对照 `expected_sequence`（`evals/datasets/golden/agent_golden_set.json` 人工金标） |
 
 ### 8.2 32 题轨迹评测（2026-09-16）
 

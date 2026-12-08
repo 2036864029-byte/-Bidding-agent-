@@ -26,8 +26,8 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-GOLDEN = PROJECT_ROOT / "eval" / "file_golden_set.json"
-FIXTURES = PROJECT_ROOT / "eval" / "fixtures"
+GOLDEN = PROJECT_ROOT / "evals" / "datasets" / "golden" / "file_golden_set.json"
+FIXTURES = PROJECT_ROOT / "evals" / "datasets" / "golden" / "fixtures"
 
 #: agent 实际能看到的每块字符数（agent/nodes/deep_agent.py 的 kb_search 观察预算）
 OBSERVATION_CHARS = 120

@@ -3,7 +3,7 @@
 > 前置依赖：
 > - [agent_architecture.md](./agent_architecture.md)（修正版可插拔骨架）
 > - [three_core_modules_design_and_feasibility.md](./three_core_modules_design_and_feasibility.md)（三核心精细化设计与数据契约）
-> - [组件工作机制.md](../组件工作机制.md)（五项核心优化点）
+> - [组件工作机制.md](./组件工作机制.md)（五项核心优化点）
 >
 > 评估对象：在现有 StateGraph 中引入"质量把控"Agent 的最优集成模式
 > 评估时间：2026-08-24

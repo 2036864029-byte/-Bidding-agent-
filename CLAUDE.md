@@ -28,13 +28,13 @@ python -m public_kb --init --pdf-dir raw_pdfs
 python -m public_kb --interactive
 
 # Start infrastructure (from project root)
-docker compose -f milvus/docker-compose.yml up -d      # Milvus + etcd + MinIO + Attu
-docker compose -f docker/mysql/docker-compose.yml up -d # local MySQL (optional)
+docker compose -f deploy/milvus/docker-compose.yml up -d      # Milvus + etcd + MinIO + Attu
+docker compose -f deploy/docker/mysql/docker-compose.yml up -d # local MySQL (optional)
 
 # Run tests (pytest-compatible; some also run standalone via __main__)
-python -m pytest test/ -v
+python -m pytest tests/ -v
 # 注：`integration`/`e2e` 用例**默认跳过**（需真实 Milvus/MySQL/模型隧道）。
-# 放行：RUN_INTEGRATION=1 python -m pytest test/ -v
+# 放行：RUN_INTEGRATION=1 python -m pytest tests/ -v
 
 # 工程门禁：一条命令跑完 lint / test / contract / frontend（~2.5 min）
 # 入口是 scripts/ci/local_ci.py（本地 CI 运行器）——本仓库无远端，
@@ -49,10 +49,10 @@ python -m pytest test/ -v
 .venv/Scripts/python.exe scripts/ci/ratchet.py coverage --report coverage.json
 
 # Diagnostic tools
-python test/explain_sql.py --db ztb_clean --sql "<SQL>"   # EXPLAIN a query
-python test/profile_node_price.py                         # profile price_inquiry node end-to-end
-python test/db_explorer.py --overview                      # DB table overview
-python test/create_fulltext_indexes.py --dry-run           # check FULLTEXT index coverage
+python tests/explain_sql.py --db ztb_clean --sql "<SQL>"   # EXPLAIN a query
+python tests/profile_node_price.py                         # profile price_inquiry node end-to-end
+python tests/db_explorer.py --overview                      # DB table overview
+python tests/create_fulltext_indexes.py --dry-run           # check FULLTEXT index coverage
 ```
 
 ## Architecture
@@ -65,7 +65,7 @@ The system has two independent packages connected by a thin contract:
 - **`router.py`**: LLM-based intent classifier, **candidate set fully generated from the registry** — no hardcoded `RouterIntent`/route tools/prompt. Builds per-registry tools (`route_*`), a dynamic decision model (`Literal` over enabled ids), and the system prompt from each capability's routing copy. Tries `with_structured_output` first; falls back to Tool Calling if the API doesn't support it. Carries the last 3 conversation turns for context-aware routing. All failures → `fallback`.
 - **`graph.py`**: Builds and compiles the StateGraph. **Nodes and conditional edges are registered dynamically from `registry.enabled_specs()`** (entries resolved via `nodes.base.get_node_spec`). All business nodes are wrapped in `_with_fallback()` — any unhandled exception returns a friendly degradation message instead of crashing. The `AgentGraph` class is the public entry point.
 - **`state.py`**: Single `AgentState(TypedDict)` with three fields: `messages` (Annotated list with `add_messages` reducer for ID dedup), `router_intent` (str; value domain = registry enabled ids), `business_result` (generic dict). All branches share this same state — new branches do NOT add fields.
-- **`nodes/`**: Business nodes, each following the signature `(AgentState) → dict`. `price_inquiry/` is now a **thin node + facade** (P3): `node.py` (entry + P0-11/P0-12 guards + guidance + dual timeout + POST_GUARD) lives here; the engine (intent/queries/recall/semantic/sql_builders/enum_norm/schema/models) moved to `price_engine/`. 曾经的镜像壳 `agent/nodes/answer_templates.py` / `output_templates.py` **已随 P6 结构收敛删除** —— 价格模板只存在于 `price_engine/rendering/`（`test/core/test_legacy_path_allowlist.py` 守卫防回潮）。The package `__init__.py` re-exports engine symbols via `price_engine`, so `from agent.nodes.price_inquiry import ...` is unchanged for external callers.
+- **`nodes/`**: Business nodes, each following the signature `(AgentState) → dict`. `price_inquiry/` is now a **thin node + facade** (P3): `node.py` (entry + P0-11/P0-12 guards + guidance + dual timeout + POST_GUARD) lives here; the engine (intent/queries/recall/semantic/sql_builders/enum_norm/schema/models) moved to `price_engine/`. 曾经的镜像壳 `agent/nodes/answer_templates.py` / `output_templates.py` **已随 P6 结构收敛删除** —— 价格模板只存在于 `price_engine/rendering/`（`tests/core/test_legacy_path_allowlist.py` 守卫防回潮）。The package `__init__.py` re-exports engine symbols via `price_engine`, so `from agent.nodes.price_inquiry import ...` is unchanged for external callers.
 
 ### `price_engine/` — 价格/标讯查询引擎（P3 下沉）
 
@@ -113,49 +113,51 @@ When adding a new branch (P4 起，router/graph 已由 `agent/registry.py` Capab
 
 ## Tests
 
-The `test/` directory contains both diagnostic scripts and pytest-compatible tests:
+The `tests/` directory contains both diagnostic scripts and pytest-compatible tests:
 
 **测试分层的写法约定（新增用例必读）**：默认 hermetic，`integration`/`e2e` 显式 opt-in。
-- **不标 marker = 必须离线**：`test/_support/hermetic.py` 会拦掉所有网络出口
+- **不标 marker = 必须离线**：`tests/_support/hermetic.py` 会拦掉所有网络出口
   （`socket.connect` / `create_connection`），联网即抛 `NetworkBlockedByTest`，
   提示告诉你是补 mock 还是该标 marker。**别靠"本机跑通了"判断**——这类用例的
   典型形态是"联网失败后走降级、断言恰好成立"，本地绿、换台机器红。
 - 需要真实服务（Milvus/MySQL/模型隧道）→ 加 `@pytest.mark.integration`（或 `e2e`），
   默认跳过，`RUN_INTEGRATION=1` 放行。
-- **假件优先从 `test/_support/fakes.py` 取**（`ZeroEmbeddings` / `CharCountEmbeddings` /
+- **假件优先从 `tests/_support/fakes.py` 取**（`ZeroEmbeddings` / `CharCountEmbeddings` /
   `HashEmbeddings` / `patch_kb_search` …），不要在每个用例里内联 lambda ——
   重复手抄正是"漏 mock"类 bug 的温床。
 - 会话结束会汇总"哪些非 live 用例试图联网"（含降级后碰巧通过的），是补充信号。
 
 **Diagnostic/profiling scripts:**
-- `test/db_explorer.py` — database overview (table counts, sizes)
-- `test/explain_sql.py` — run EXPLAIN on a query to detect full table scans
-- `test/profile_node_price.py` — benchmark price_inquiry node end-to-end
-- `test/create_fulltext_indexes.py` — auto-create or dry-run FULLTEXT indexes
-- `test/_diag_common.py` — shared MySQL connection helper for the active diag scripts
+- `tests/db_explorer.py` — database overview (table counts, sizes)
+- `tests/explain_sql.py` — run EXPLAIN on a query to detect full table scans
+- `tests/profile_node_price.py` — benchmark price_inquiry node end-to-end
+- `tests/create_fulltext_indexes.py` — auto-create or dry-run FULLTEXT indexes
+- `tests/_diag_common.py` — shared MySQL connection helper for the active diag scripts
 
 **Archived one-off scripts**（历史数据准备/迁移工具，冻结保留）:
-- `archive/` — migrate_milvus_cloud.py, rebuild_and_verify.py
 - `scripts/archive/` — run_evaluation.py, generate_report.py, csv_to_mysql.py
-- `test/legacy/` — _step* 迁移步骤、scan_tables / inspect_price_dbs / export_samples 等数据诊断工具
+- `tests/legacy/` — _step* 迁移步骤、scan_tables / inspect_price_dbs / export_samples 等数据诊断工具
+
+> 根目录曾有一个 `archive/`（migrate_milvus_cloud.py、rebuild_and_verify.py），
+> 已于 2026-12-08 删除 —— 废弃代码由 Git 历史存档，不再留在工作树里。
 
 **Pytest-compatible tests** (hermetic by default — no live DB/LLM needed):
-- `test/_support/` — 测试共用基建：`hermetic.py`（网络闸门）+ `fakes.py`（假件），见上方「测试分层的写法约定」
-- `test/test_hermetic_gate.py` — 网络闸门自身的元测试（保证闸门没被改坏 —— 它静默失效的表现是"测试全绿但又在偷偷联网"）
-- `test/contract/` — **契约测试**（出口协议 `ReplyType` / 前后端 reply_type / price 列 key）。
+- `tests/_support/` — 测试共用基建：`hermetic.py`（网络闸门）+ `fakes.py`（假件），见上方「测试分层的写法约定」
+- `tests/test_hermetic_gate.py` — 网络闸门自身的元测试（保证闸门没被改坏 —— 它静默失效的表现是"测试全绿但又在偷偷联网"）
+- `tests/contract/` — **契约测试**（出口协议 `ReplyType` / 前后端 reply_type / price 列 key）。
   三组断言的"防什么"见文件 docstring；其中最有价值的是把"registry 登记"与
   "出口协议登记"锚在一起（漏登记会静默落 fallback，不报错）
-- `test/test_recall_optimization.py` — recall stage logic tests
-- `test/test_bug_repairs.py` — regression tests for fixed bugs
-- `test/test_p0_*.py` — P0 bug fix verification tests
-- `test/test_citation_tracing.py` — citation tracing tests (chunk_uid, standardized citations, validation rules R1-R7)
-- ⚠️ `test/test_sub_route.py` — **多数用例需要真实 LLM/MySQL**（类 docstring 有说明），
+- `tests/test_recall_optimization.py` — recall stage logic tests
+- `tests/test_bug_repairs.py` — regression tests for fixed bugs
+- `tests/test_p0_*.py` — P0 bug fix verification tests
+- `tests/test_citation_tracing.py` — citation tracing tests (chunk_uid, standardized citations, validation rules R1-R7)
+- ⚠️ `tests/test_sub_route.py` — **多数用例需要真实 LLM/MySQL**（类 docstring 有说明），
   已按语义标 `e2e`/`integration`、默认跳过；只有纯逻辑的那几个类默认运行
 
 **Knowledge-base citation evaluation** (requires live Milvus + LLM):
 - `python scripts/run_knowledge_citation_eval.py` — full citation traceability eval over `testset_knowledge.jsonl` (~106 legal questions), verifies per-result citation completeness and Milvus back-check association; writes `test_report/knowledge_citation_results.jsonl` + summary report
 
-Run all with: `python -m pytest test/ -v`
+Run all with: `python -m pytest tests/ -v`
 
 ## Reference docs
 

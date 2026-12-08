@@ -1,8 +1,11 @@
 """依赖隔离守卫（E0-4）— 评测栈不得污染运行时。
 
 三条硬约束（防回潮）：
-  1. 运行时包（core/agent/api/orchestration/price_engine/public_kb）不得 import `eval/`
+  1. 运行时包（core/agent/api/orchestration/price_engine/public_kb）不得 import `evals/`
      —— 离线评测包只被 scripts/ 与 test/ 引用。
+     ⚠️ 2026-12-08 修正：本用例原先检查的是 `eval.`，而实际包名是 `evals.`
+        （+ `s`）—— 两个条件都不匹配，**这条守卫从未真正生效过**。
+        现已同时覆盖 `evals`（现行）与 `eval`（历史名，防有人把目录又建回来）。
   2. `ragas` 只允许出现在 `[dependency-groups] dev`，不得进 `[project] dependencies`
      —— 生产 `uv sync --no-dev` 不携带评测依赖。
   3. `import ragas` 冒烟：ragas 依赖 langchain-community 的 `vertexai` 模块，
@@ -17,6 +20,8 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 RUNTIME_PACKAGES = ("core", "agent", "api", "orchestration", "price_engine", "public_kb")
+#: 离线评测包名（`evals` 是现行名，`eval` 是 2026-12-08 合并前的历史名）
+OFFLINE_EVAL_PACKAGES = ("evals", "eval")
 
 
 def _imported_modules(tree: ast.AST) -> set[str]:
@@ -30,7 +35,7 @@ def _imported_modules(tree: ast.AST) -> set[str]:
 
 
 def test_runtime_packages_do_not_import_eval():
-    """运行时包不得 import 离线评测包 eval/（评测代码不进服务）。"""
+    """运行时包不得 import 离线评测包 evals/（评测代码不进服务）。"""
     violations: list[str] = []
     for pkg in RUNTIME_PACKAGES:
         root = PROJECT_ROOT / pkg
@@ -42,7 +47,8 @@ def test_runtime_packages_do_not_import_eval():
             except SyntaxError:  # 语法错误由别的用例负责
                 continue
             for module in _imported_modules(tree):
-                if module == "eval" or module.startswith("eval."):
+                head = module.split(".")[0]
+                if head in OFFLINE_EVAL_PACKAGES:
                     violations.append(f"{path.relative_to(PROJECT_ROOT)} → {module}")
     assert not violations, "运行时包 import 了评测包：\n" + "\n".join(violations)
 

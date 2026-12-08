@@ -72,6 +72,13 @@ raw_policy/
 raw_tables/
 cloud_sync/
 *.jsonl
+# ⚠️ 教训（2026-12-08）：`eval/` 下 4 个人工标注 jsonl（router_candidates /
+# router_review / price_golden_candidates / price_golden_review）被上面这行**静默忽略**，
+# `git status` 毫无提示 —— 人工复核的劳动成果无声消失。
+# 规则：**评测金标/标注资产必须入库**，按目录白名单放行；原始抓取数据继续被 `*.jsonl` 挡住。
+# 新增数据集目录时，必须同时在这里加白名单，否则等于没入库。
+# （2026-12-08 起金标统一在 evals/datasets/golden/，旧的 eval/ 已并入）
+!evals/**/*.jsonl
 # 例外：评测金标集必须版本化（见 docs/plan1/评测与可观测性/）
 !DATA/eval_rag/*.jsonl
 # 例外：多轮对话金标集必须版本化（2026-09-16，见 docs/plan1/多轮对话优化执行方案_20260916.md）
@@ -84,18 +91,18 @@ backup.sql
 *.dump
 
 # ===== MySQL 容器数据（保留 docker-compose.yml 和 init/01-schema.sql） =====
-docker/mysql/mysql_data/
-docker/mysql/*.log
+deploy/docker/mysql/mysql_data/
+deploy/docker/mysql/*.log
 
 # ===== Milvus 容器数据（保留 docker-compose.yml 和启动脚本） =====
-milvus/volumes/
-milvus/*.log
-milvus/etcd-data/
+deploy/milvus/volumes/
+deploy/milvus/*.log
+deploy/milvus/etcd-data/
 
 # ===== 测试报告产物（运行后重新生成） =====
 test_report/
 # ===== Milvus v2.6 POC 栈运行时数据（不入仓） =====
-milvus/volumes-v26/
+deploy/milvus/volumes-v26/
 
 # ===== Claude Code 会话本地脚本（含 SSH 凭证，禁止入库） =====
 .claude/
@@ -105,8 +112,8 @@ analysis_out/
 
 # ===== 交付包与本地运行时数据卷（成员各自获取 / 运行生成，不入仓） =====
 delivery_package/
-docker/infra/pg_data/
-docker/infra/redis_data/
+deploy/docker/infra/pg_data/
+deploy/docker/infra/redis_data/
 .hallmark/
 
 # ===== 部署实测采样产物（deploy/ops/mem_probe.py 生成，每次测量不同，不入仓） =====
@@ -132,7 +139,7 @@ node_modules/
 # 数据/评测集快照备份（*.jsonl 已被全局忽略，这里兜住 .bak 变体）
 *.bak2
 *.bak_2*
-eval/*.bak
+evals/datasets/golden/*.bak
 DATA/eval_rag/*.bak_*
 DATA/eval_rag/remap_manifest_*.json
 

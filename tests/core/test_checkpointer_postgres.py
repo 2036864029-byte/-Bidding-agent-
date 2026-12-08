@@ -1,6 +1,6 @@
 """C6：Postgres 检查点集成测试 —— 跨实例共享会话（多副本前提）。
 
-需要本机 PostgreSQL（`docker/infra/docker-compose.yml`）；不可用或未配置连接串则 skip，
+需要本机 PostgreSQL（`deploy/docker/infra/docker-compose.yml`）；不可用或未配置连接串则 skip，
 保证无 PG 的环境仍能跑全量。
 """
 
