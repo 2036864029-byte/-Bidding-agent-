@@ -139,7 +139,6 @@ node_modules/
 # 数据/评测集快照备份（*.jsonl 已被全局忽略，这里兜住 .bak 变体）
 *.bak2
 *.bak_2*
-eval/*.bak
 evals/datasets/golden/*.bak
 DATA/eval_rag/*.bak_*
 DATA/eval_rag/remap_manifest_*.json
