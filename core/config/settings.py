@@ -1000,7 +1000,7 @@ class Settings:
     )
     # 跨机共享检查点（C6）：`CHECKPOINTER_BACKEND=postgres` 时必填。
     # 例：postgresql://ztb:ztb_dev_pw@127.0.0.1:5433/ztb_checkpoints
-    # 本地起库：docker compose -f docker/infra/docker-compose.yml up -d
+    # 本地起库：docker compose -f deploy/docker/infra/docker-compose.yml up -d
     checkpointer_postgres_url: str = field(
         default_factory=lambda: os.getenv("CHECKPOINTER_POSTGRES_URL", "")
     )

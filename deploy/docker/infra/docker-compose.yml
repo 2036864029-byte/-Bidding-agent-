@@ -5,9 +5,9 @@
 #   - PostgreSQL→ 跨机共享检查点（C6），替代默认的 sqlite
 # ============================================================
 # 使用方式：
-#   启动:  docker compose -f docker/infra/docker-compose.yml up -d
-#   停止:  docker compose -f docker/infra/docker-compose.yml down
-#   清空:  docker compose -f docker/infra/docker-compose.yml down -v && rm -rf docker/infra/*_data
+#   启动:  docker compose -f deploy/docker/infra/docker-compose.yml up -d
+#   停止:  docker compose -f deploy/docker/infra/docker-compose.yml down
+#   清空:  docker compose -f deploy/docker/infra/docker-compose.yml down -v && rm -rf deploy/docker/infra/*_data
 #
 # ⚠️ 端口刻意避开 Langfuse 占用的 6379 / 5432（本机 Langfuse 栈在跑）。
 # ============================================================

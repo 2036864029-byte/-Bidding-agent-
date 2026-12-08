@@ -172,7 +172,7 @@
 |------|-------------|------|
 | **DeepSeek API** | `https://api.deepseek.com` | LLM 推理（模型: `deepseek-chat`） |
 | **SiliconFlow API** | `https://api.siliconflow.cn/v1` | Embedding 向量化（模型: `BAAI/bge-m3`）+ Reranker（模型: `BAAI/bge-reranker-v2-m3`） |
-| **MySQL** | `192.168.10.120:3306` | 招投标结构化数据（数据库: `ztb_clean`）；本地可选 `docker/mysql/`（ztb_mysql 8.0.46） |
+| **MySQL** | `192.168.10.120:3306` | 招投标结构化数据（数据库: `ztb_clean`）；本地可选 `deploy/docker/mysql/`（ztb_mysql 8.0.46） |
 | **Milvus** | `localhost:19530` (Docker) | 向量数据库（1024 维，混合检索） |
 | **云端 Milvus（阿里云）** | `http://8.130.174.43:19530` | 云上迁移目标，第一阶段已完成写入验证（见 §7.5） |
 | **云端 Redis（阿里云）** | `8.130.174.43:6379` | checkpointer 云端状态存储目标（占位地址，待真实部署后填写） |
@@ -214,7 +214,7 @@ zhaotoubiao_demo/
 ├── test/                   # 工具脚本与测试集合（见 §3.5，历史诊断脚本见 test/legacy/）
 ├── scripts/                # 评估与运维脚本（含 scripts/archive/ 归档区；gen_test_sets.py 在此）
 ├── milvus/                 # Milvus Docker 部署
-├── docker/mysql/           # 本地 MySQL Docker 部署（可选）
+├── deploy/docker/mysql/           # 本地 MySQL Docker 部署（可选）
 ├── DATA/                   # 原始数据与中间产物（raw_data / sample_data）
 ├── raw_pdfs/               # 待解析的 PDF 法规文档
 ├── raw_policy/             # 政策法规 CSV 语料（process_csv 入库源，见 §3.3）
@@ -439,9 +439,9 @@ python -m unittest discover -s test -v     # 标准库方式
 | [.env](file:///d:/DEMO/zhaotoubiao_demo/.env) | API 密钥与端点配置（实测生产值：`EMBEDDING_MODEL=BAAI/bge-m3`、`MYSQL_CLEAN_DB=ztb_clean`、含 `TAVILY_API_KEY` 预留） |
 | [requirements.txt](file:///d:/DEMO/zhaotoubiao_demo/requirements.txt) | Python 依赖清单，含版本上下界约束 |
 | [public_kb/config.py](file:///d:/DEMO/zhaotoubiao_demo/public_kb/config.py) | 全局配置中心（Settings dataclass + CitationRuleConfig；含 SQL 查询超时 15s、节点总超时 45s、内联引用溯源开关、引用校验规则 R1-R7 开关、语义自举开关等） |
-| [milvus/docker-compose.yml](file:///d:/DEMO/zhaotoubiao_demo/milvus/docker-compose.yml) | Milvus Standalone + etcd + MinIO + Attu 四容器编排 |
-| [milvus/启动Milvus.bat](file:///d:/DEMO/zhaotoubiao_demo/milvus/启动Milvus.bat) | Windows 一键启动脚本 |
-| [docker/mysql/docker-compose.yml](file:///d:/DEMO/zhaotoubiao_demo/docker/mysql/docker-compose.yml) | 本地 MySQL 8.0.46 可选部署（`ztb_mysql` 容器，数据落盘 `docker/mysql/mysql_data`） |
+| [deploy/milvus/docker-compose.yml](file:///d:/DEMO/zhaotoubiao_demo/deploy/milvus/docker-compose.yml) | Milvus Standalone + etcd + MinIO + Attu 四容器编排 |
+| [deploy/milvus/启动Milvus.bat](file:///d:/DEMO/zhaotoubiao_demo/deploy/milvus/启动Milvus.bat) | Windows 一键启动脚本 |
+| [deploy/docker/mysql/docker-compose.yml](file:///d:/DEMO/zhaotoubiao_demo/deploy/docker/mysql/docker-compose.yml) | 本地 MySQL 8.0.46 可选部署（`ztb_mysql` 容器，数据落盘 `deploy/docker/mysql/mysql_data`） |
 | [cloud_sync/config.py](file:///d:/DEMO/zhaotoubiao_demo/cloud_sync/config.py) | 云端同步源/目标连接配置（环境变量驱动） |
 
 ---
@@ -953,7 +953,7 @@ pip install "setuptools<70"
 netstat -ano | findstr "19530"
 ```
 
-**解决方案**：停止占用端口的进程，或修改 [docker-compose.yml](file:///d:/DEMO/zhaotoubiao_demo/milvus/docker-compose.yml) 中的端口映射。
+**解决方案**：停止占用端口的进程，或修改 [docker-compose.yml](file:///d:/DEMO/zhaotoubiao_demo/deploy/milvus/docker-compose.yml) 中的端口映射。
 
 #### Q3：Milvus 容器反复重启
 
@@ -1095,7 +1095,7 @@ python -c "from openai import OpenAI; c=OpenAI(api_key='sk-xxx',base_url='https:
 | TD-02 | 架构演进 | 早期 5 个分散数据库架构（`xunfei_202605_01`、`bidding_information_dai` 等）的文档描述与当前 `ztb_clean` 统一数据源架构不一致，部分旧示例代码仍引用旧表名 | 中 | `docs/project_overview.md`、历史报告文档 | 统一更新所有引用旧架构的文档；归档旧架构资料 | 0.5 天 |
 | TD-03 | 性能优化 | 全表扫描兜底（Stage 5）虽有权重惩罚（0.55）但在极端情况下仍可能触发并拉高延迟 | 中 | `agent/nodes/price_inquiry/recall.py` | 逐步扩展 FULLTEXT 索引覆盖范围，降低 Stage 5 触发概率；或对 Stage 5 增加超时熔断 | 1~2 天 |
 | TD-04 | 可靠性 | Checkpointer 当前使用 MemorySaver（进程内存），服务重启丢失全部对话历史 | 中 | `agent/checkpointer.py` | 切换至 SQLite（单机）或 PostgreSQL（集群）后端；`create_checkpointer("sqlite")` 一行改动即可 | 0.5 天 |
-| TD-05 | 运维 | `.gitignore` 已创建但内容为空，仍存在意外提交 `.env`、`__pycache__`、`DATA/` 等文件的风险 | 中 | 项目根目录 | 填充 `.gitignore` 规则，排除 `.env`、`__pycache__/`、`DATA/`、`raw_tables/`、`test_report/`、`milvus/volumes/`、`docker/mysql/mysql_data/` 等 | 0.5 天 |
+| TD-05 | 运维 | `.gitignore` 已创建但内容为空，仍存在意外提交 `.env`、`__pycache__`、`DATA/` 等文件的风险 | 中 | 项目根目录 | 填充 `.gitignore` 规则，排除 `.env`、`__pycache__/`、`DATA/`、`raw_tables/`、`test_report/`、`deploy/milvus/volumes/`、`deploy/docker/mysql/mysql_data/` 等 | 0.5 天 |
 | TD-06 | 文档 | ✅ 已确认生产模型为 `BAAI/bge-m3`（`.env` 实测 `EMBEDDING_MODEL=BAAI/bge-m3`，2026-08-14 复核）；残余问题：`public_kb/config.py` 代码默认值仍为 `bge-large-zh-v1.5`，与生产配置不一致 | 低 | `public_kb/config.py` | 将 config.py 默认值对齐为 `BAAI/bge-m3`，消除"未加载 .env 时行为漂移"隐患 | 0.5 天 |
 | TD-07 | 接入层 | 当前无 Web API 接入层，仅支持 CLI。规划中的 FastAPI 层尚未实现 | 低 | 新增 `api/` 模块 | 实现 FastAPI 封装 `AgentGraph.invoke()`，支持 HTTP + WebSocket 流式输出 | 3~5 天 |
 | TD-08 | 数据覆盖 | ztb_clean 数据库仅覆盖部分数据源，`lin_gang_6_ju_tou_1`（360 万行）、`ifyltek4_2`（330 万行）等高价值库尚未纳入清洗流程 | 低 | 数据流水线（上册） | 扩展上游 ETL 流水线，将更多原始库纳入 `ztb_clean` | 5~10 天 |
@@ -1288,7 +1288,7 @@ class AgentState(TypedDict, total=False):
 | Milvus 怎么连接的 | [public_kb/milvus_store.py](file:///d:/DEMO/zhaotoubiao_demo/public_kb/milvus_store.py) |
 | 有哪些推荐索引 | [test/recommended_indexes.sql](file:///d:/DEMO/zhaotoubiao_demo/test/recommended_indexes.sql) |
 | 数据库概览 | `python test/db_explorer.py --overview` |
-| Docker Compose 配置 | [milvus/docker-compose.yml](file:///d:/DEMO/zhaotoubiao_demo/milvus/docker-compose.yml) |
+| Docker Compose 配置 | [deploy/milvus/docker-compose.yml](file:///d:/DEMO/zhaotoubiao_demo/deploy/milvus/docker-compose.yml) |
 | 云端同步怎么做的 | [cloud_sync/milvus_sync.py](file:///d:/DEMO/zhaotoubiao_demo/cloud_sync/milvus_sync.py)、[docs/cloud_sync_test_report.md](file:///d:/DEMO/zhaotoubiao_demo/docs/cloud_sync_test_report.md) |
 | 阿里云迁移方案与排期 | [docs/Milvus与MySQL数据库阿里云迁移可行性分析报告_20260813.md](file:///d:/DEMO/zhaotoubiao_demo/docs/Milvus与MySQL数据库阿里云迁移可行性分析报告_20260813.md) |
 | CSV 政策语料怎么入库 | [public_kb/process_csv.py](file:///d:/DEMO/zhaotoubiao_demo/public_kb/process_csv.py)、[public_kb/csv_loader.py](file:///d:/DEMO/zhaotoubiao_demo/public_kb/csv_loader.py) |

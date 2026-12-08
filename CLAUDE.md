@@ -28,8 +28,8 @@ python -m public_kb --init --pdf-dir raw_pdfs
 python -m public_kb --interactive
 
 # Start infrastructure (from project root)
-docker compose -f milvus/docker-compose.yml up -d      # Milvus + etcd + MinIO + Attu
-docker compose -f docker/mysql/docker-compose.yml up -d # local MySQL (optional)
+docker compose -f deploy/milvus/docker-compose.yml up -d      # Milvus + etcd + MinIO + Attu
+docker compose -f deploy/docker/mysql/docker-compose.yml up -d # local MySQL (optional)
 
 # Run tests (pytest-compatible; some also run standalone via __main__)
 python -m pytest test/ -v

@@ -56,7 +56,7 @@ cp .env.example .env
 - `raw_pdfs/`、`new_pdfs/`、`raw_policy/`、`raw_tables/` — 法律 PDF 与原始政策表
 - `cloud_sync/` — 云同步相关数据
 - `*.jsonl`（`testset_*.jsonl`、`text2sql_dataset.jsonl` 等）— 评估测试集
-- `milvus/volumes/` — Milvus 向量库快照（如有）
+- `deploy/milvus/volumes/` — Milvus 向量库快照（如有）
 
 向项目负责人索要，**统一放置到仓库根目录**。
 
@@ -64,10 +64,10 @@ cp .env.example .env
 
 ```bash
 # Milvus（向量库）
-docker compose -f milvus/docker-compose.yml up -d
+docker compose -f deploy/milvus/docker-compose.yml up -d
 
 # MySQL（业务数据库）
-docker compose -f docker/mysql/docker-compose.yml up -d
+docker compose -f deploy/docker/mysql/docker-compose.yml up -d
 ```
 
 ### 6. 验证安装

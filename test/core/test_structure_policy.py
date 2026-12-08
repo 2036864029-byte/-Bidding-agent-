@@ -2,7 +2,7 @@
 
 为什么按 `git ls-files` 而不是 `os.listdir`：
 本地存在大量被 .gitignore 忽略的运行产物（`test_report/`、`node_modules/`、
-`delivery_package/`、`DATA` 卷、`docker/*_data`），用目录扫描会把它们当违规；
+`delivery_package/`、`DATA` 卷、`deploy/docker/*_data`），用目录扫描会把它们当违规；
 真正需要 review 的是**进入版本库的**新顶层目录。
 
 新增顶层目录时的正确做法：
@@ -41,9 +41,7 @@ ALLOWED = {
     #: 保留：云端 bind mount + 会话记忆（`/app/DATA/checkpoints.sqlite`），
     #: 改名代价远大于收益，详见执行计划 §7.1。
     "DATA",
-    # —— 以下 3 项是待清理的历史目录，每清一个就从这里删一个 ——
-    "docker",
-    "milvus",
+    # —— 以下 1 项是待清理的历史目录（P2-3 改名后删除）——
     "test",
 }
 

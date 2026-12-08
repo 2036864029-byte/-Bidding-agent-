@@ -56,5 +56,5 @@ services:
 
 networks:
   ztb_network:
-    external: true       # 由 docker/mysql/docker-compose.yml 创建，名字固定
+    external: true       # 由 deploy/docker/mysql/docker-compose.yml 创建，名字固定
 

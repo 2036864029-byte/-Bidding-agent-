@@ -91,18 +91,18 @@ backup.sql
 *.dump
 
 # ===== MySQL 容器数据（保留 docker-compose.yml 和 init/01-schema.sql） =====
-docker/mysql/mysql_data/
-docker/mysql/*.log
+deploy/docker/mysql/mysql_data/
+deploy/docker/mysql/*.log
 
 # ===== Milvus 容器数据（保留 docker-compose.yml 和启动脚本） =====
-milvus/volumes/
-milvus/*.log
-milvus/etcd-data/
+deploy/milvus/volumes/
+deploy/milvus/*.log
+deploy/milvus/etcd-data/
 
 # ===== 测试报告产物（运行后重新生成） =====
 test_report/
 # ===== Milvus v2.6 POC 栈运行时数据（不入仓） =====
-milvus/volumes-v26/
+deploy/milvus/volumes-v26/
 
 # ===== Claude Code 会话本地脚本（含 SSH 凭证，禁止入库） =====
 .claude/
@@ -112,8 +112,8 @@ analysis_out/
 
 # ===== 交付包与本地运行时数据卷（成员各自获取 / 运行生成，不入仓） =====
 delivery_package/
-docker/infra/pg_data/
-docker/infra/redis_data/
+deploy/docker/infra/pg_data/
+deploy/docker/infra/redis_data/
 .hallmark/
 
 # ===== 部署实测采样产物（deploy/ops/mem_probe.py 生成，每次测量不同，不入仓） =====
