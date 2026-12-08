@@ -855,3 +855,49 @@ Rename-Item .env .env.__hidden; .venv/Scripts/python.exe -m pytest tests/ -q; Re
 > 这三条的共同点：**都不是文档，而是会红的测试或唯一的常量来源**。
 > 本仓库已经证明机械门禁比文档有效（ruff 棘轮、hermetic 闸门、旧路径守卫都长期生效）。
 > 结构治理沿用它即可，不需要再写一份"架构规范"文档。
+
+---
+
+## 15. 执行记录（2026-12-08，分支 `refactor/repo-structure`）
+
+P0 → P3 已按本计划的优先级实施完毕，**每阶段一个独立 commit，全部在 `local_ci` 全绿后提交**。
+
+| # | commit | 阶段 | 关键改动 |
+|---|---|---|---|
+| 1 | `f5b668f` | 阶段 0 + P0 | 结构守卫 `tests/core/test_structure_policy.py`；`.gitignore` 修全局 `*.jsonl`（4 个人工标注入库）；CONTRIBUTING 新增第六节放置规则（后续章节重编号，`§8.2`→`§9.2`） |
+| 2 | `5b05476` | P1 | 删除 `archive/`；`generate_test_sets.py`→`scripts/gen_test_sets.py`；`组件工作机制.md`→`docs/`；清 `.dockerignore`/`pre-commit`/`pyproject`/AGENTS/CLAUDE/project_overview 引用 |
+| 3 | `0946f43` | P2-1 | `eval/`→`evals/datasets/golden/`；新增 `evals/datasets/paths.py`；10 处引用更新；**修好一条失效守卫**（见下） |
+| 4 | `b978c1d` | P2-2 | `docker/`→`deploy/docker/`、`milvus/`→`deploy/milvus/`（含 1.44 GB + 528 MB 本地卷 rename）；4 个 compose `config --quiet` 全 exit 0 |
+| 5 | `739aac8` | P2-3 | `test/`→`tests/`（200 文件）；`--import-mode=importlib`；5 处硬编码 `"test"/"golden"` 路径修正；门禁/CI/文档同步 |
+| 6 | `6ed55eb` | P3 | `settings.DATA_DIR` 常量收敛 + `scripts/_paths.py`；**目录名保留**（见 §7.1） |
+
+**终态**：顶层目录 19 → **15**（`.github` + `agent`/`api`/`channels`/`core`/`deploy`/`docs`/`evals`/`frontend`/`orchestration`/`price_engine`/`public_kb`/`scripts`/`tests` + `DATA`）。
+
+### 执行中发现的两个真问题（计划外）
+
+1. **`test/core/test_dependency_isolation.py` 的守卫从未生效**：它检查 `eval.`，而实际包名是 `evals.`
+   —— `module == "eval"` 与 `startswith("eval.")` 两个条件都不匹配 `evals.runners`。
+   已在 P2-1 改为按包名首段比对，并同时覆盖 `evals`（现行）与 `eval`（历史名）。
+   教训与 `test_hermetic_gate.py` 同源：**守卫本身也需要元测试**。
+2. **`git ls-files` 的中文路径转义会污染结构守卫**：默认输出把非 ASCII 路径写成
+   `"docs/\346\226\207..."`，顶层目录名变成 `"docs` → 守卫误报。已改用 `-z` + 显式 UTF-8
+   （Windows 下 `text=True` 走 GBK 会直接 `UnicodeDecodeError`）。
+
+### 与计划的偏差（均为主动收窄，理由已记在对应 commit）
+
+| 偏差 | 原因 |
+|---|---|
+| P1-3 README 结构重写挪到最后一次提交 | 若在 P1 就写死 `test/`、`docker/`，P2 会立刻把它改回错的状态。改为全部 rename 完成后一次写准，并补上 `evals/`、`deploy/`、`core/` 等缺失项 |
+| P2-1 未让 10 个 CLI 脚本改用 `paths.py` | 这些一次性脚本各自做 `sys.path` 引导，逐个加 import 比改字面路径更脆；`paths.py` 供 `evals/` 内部与新增代码使用，脚本渐进迁移 |
+| P3 只做常量收敛、不改目录名 | `DATA/` 是云端 bind mount（`/app/DATA/checkpoints.sqlite` 存会话记忆 + 飞书心跳），改名需一次停机窗口且三处同改；本轮把改名成本降到 3 处，留给下次动服务器时做（§7.3） |
+| P4 未执行 | 计划即标注为可选决策点（packaging + `src/` + 断循环，2–4 天，静默失败风险最高），需单独排期 |
+
+### 仍待人工处理（本计划未自动执行）
+
+以下为**未跟踪的本地文件**，删除属于破坏性操作，留给作者决定：
+
+- `简历_实习经历_招投标智能助手.md`、`简历_项目经历_招投标智能助手.md`（个人简历）
+- `知识库交接_20260901.zip`（4.5 MB 交付包）、`chunking-optimization-plan.html`
+- `.env.bak_20260912_183053`、`.env.bak_before_deepagent_20260913_224343`（含历史密钥，建议删除）
+
+均已列入 `.gitignore`，不会入库；只是工作区观感问题。
