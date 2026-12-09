@@ -80,9 +80,13 @@ def _parse_upload(data: bytes, name: str) -> dict:
     提问 p95 从 3.41s 拉到 6.29s）。故交给 `core.jobs.cpu_pool` 在独立进程执行，
     主进程只负责把结果落进 filestore。
 
+    worker 本体在 `api/upload_worker.py`（2026-12-08 自 core 迁入：core 是平台层，
+    不该依赖 public_kb；该 worker 的唯一调用方就是这里）。
+
     **本函数是可替换接缝**：测试 monkeypatch 它注入假解析器，免起子进程。
     """
-    from core.jobs.cpu_pool import parse_file_worker, run_cpu_task
+    from api.upload_worker import parse_file_worker
+    from core.jobs.cpu_pool import run_cpu_task
 
     return run_cpu_task(parse_file_worker, data, name)
 

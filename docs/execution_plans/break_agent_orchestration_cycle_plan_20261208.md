@@ -23,6 +23,7 @@
 
 - ❌ 不动 `core → public_kb`（`core/jobs/cpu_pool.py` 的进程池 worker）：那是"包装放错抽屉"，
   唯一调用方是 api 上传路径，本计划**只把它登记为窄例外**，不动代码（理由见 §8.2）
+  —— *后续已在 PR #3 清理，见 §8.2 末尾与 §13.5*
 - ❌ 不改 `agent → api`（`agent/__main__.py` 的 `python -m agent` 薄转发），同样登记为窄例外
 - ❌ 不做 packaging / `src/`（那是 P4，独立排期）
 - ❌ 不重命名 `orchestration` 包、不改任何业务逻辑、prompt、召回链
@@ -350,8 +351,8 @@ ALLOWED_EDGES = {
 
 #: 允许的窄例外：只放行「某个文件 → 某个包」，不整包放行
 #: 这样以后谁在 core/config 里偷偷 import public_kb，守卫照样红。
+#: ⚠️ PR #3 之后 (core/jobs/cpu_pool.py, public_kb) 已移除，仅剩入口薄转发一条。
 NARROW_EXCEPTIONS = {
-    ("core/jobs/cpu_pool.py", "public_kb"),   # 进程池解析 worker（见 §8.2）
     ("agent/__main__.py", "api"),             # `python -m agent` 薄转发入口
 }
 ```
@@ -419,6 +420,12 @@ def parse_file_worker(data: bytes, name: str) -> dict:   # 父进程提交，子
 - 若将来要修，正确做法是**搬这 15 行包装**到 `api/`（其唯一调用方所在层），
   `parse_tool` 一行不动。**本计划只登记窄例外，不动代码。**
 
+> ✅ **2026-12-08 后续已清理**（PR #3，分支 `refactor/break-core-public-kb-edge`）：
+> `parse_file_worker` 迁至 `api/upload_worker.py`，`core/jobs/cpu_pool.py` 只保留通用池，
+> `core` 的包级依赖**归零**（`ALLOWED_EDGES["core"] = set()` 且无窄例外）。
+> `api` 相应新增允许边 `→ public_kb`（上传解析走共享解析工具，方向正确）。
+> 详见 §13.5。
+
 ---
 
 ## 9. 风险登记
@@ -462,7 +469,7 @@ def parse_file_worker(data: bytes, name: str) -> dict:   # 父进程提交，子
 
 | 项 | 说明 |
 |---|---|
-| `core → public_kb` 的窄例外清理 | 搬 15 行 worker 到 `api/`，20 分钟，等有触发器时做（见 §8.2） |
+| ~~`core → public_kb` 的窄例外清理~~ | ✅ **已完成（PR #3）**：worker 迁至 `api/upload_worker.py`，core 依赖归零（见 §13.5） |
 | P4-1 packaging（`[build-system]`） | 独立排期，收益是"任意 CWD 可 import"+mypy 全量 |
 | P4-2 `src/` 收口 | 收益最低、代价最高，建议长期搁置 |
 | `DATA/` 真改名 | 需一次停机窗口，三处同改（见结构治理计划 §7.3）|
@@ -516,7 +523,7 @@ def parse_file_worker(data: bytes, name: str) -> dict:   # 父进程提交，子
 `test_legacy_path_allowlist.py`，实际会撞它 `len(_SHELL_FILES) >= len(REMOVED_SHELLS)`
 的不变量（18 vs 18），故改用上面的运行时金丝雀（计划 §2.3 已预判）。
 
-### 13.4 最终边集（扫描实测，供后来者核对）
+### 13.4 断环后边集（PR #2 的状态；`core → public_kb` 当时仍是窄例外）
 
 ```
 core           -> public_kb（仅 core/jobs/cpu_pool.py，窄例外）
@@ -528,4 +535,41 @@ channels       -> core
 api            -> core, agent, channels, orchestration, price_engine
 evals          -> core, agent, orchestration, public_kb
 ```
+
+### 13.5 后续清理：`core → public_kb` 归零（2026-12-08，PR #3）
+
+本计划 §8.2 把该边登记为窄例外、不动代码。随后单独一个 PR 清理完毕：
+
+| 项 | 处理 |
+|---|---|
+| `core/jobs/cpu_pool.py` | 删除 `parse_file_worker`（15 行）与 `__all__` 条目；docstring 改为"通用进程池，不承载具体业务 worker" |
+| 新增 `api/upload_worker.py` | worker 迁入（唯一调用方所在层）；`parse_file` 仍在函数体内惰性导入 |
+| `api/server.py::_parse_upload` | 改为 `from api.upload_worker import parse_file_worker` + `from core.jobs.cpu_pool import run_cpu_task` |
+| 守卫矩阵 | `ALLOWED_EDGES["core"] = set()`（**无例外**）；`api` 新增 `→ public_kb`；删除 `(core/jobs/cpu_pool.py, public_kb)` 窄例外 |
+| 保留的窄例外 | 仅 `agent/__main__.py → api`（`python -m agent` 薄转发） |
+
+**验证补充（本计划未列，因当时未定是否动手）**：
+
+- `import core.jobs.cpu_pool` 后 `public_kb` **不在** `sys.modules`
+- worker 可 pickle 往返（`pickle.loads(pickle.dumps(f)) is f`）
+- **真实子进程执行**（Windows spawn，`CPU_POOL_ENABLED=true`）：
+  `run_cpu_task(parse_file_worker, b"...", "a.txt")` 成功，耗时 1.0s
+  —— 这是本次搬迁最担心的点（spawn 会重新 import 模块），实测无问题
+- `tests/api/test_upload_endpoint.py` + `test_concurrency_config.py` 通过
+- `local_ci lint/test/contract` 全绿（2.8s / 227s / 18s）
+
+**最终边集**：
+
+```
+core           -> （无）          ← 彻底归零
+public_kb      -> core
+price_engine   -> core
+agent          -> core, public_kb, price_engine
+orchestration  -> core, agent
+channels       -> core
+api            -> core, agent, channels, orchestration, price_engine, public_kb
+evals          -> core, agent, orchestration, public_kb
+```
+仅剩一处窄例外：`agent/__main__.py → api`（入口薄转发，非设计耦合）。
+
 

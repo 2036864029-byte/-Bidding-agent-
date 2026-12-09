@@ -16,8 +16,12 @@
     `api.server`，含模块级 `app = create_app()`），每个子进程一次性付 ~2-5s 建图开销。
     本地开发可接受；也可设 `CPU_POOL_ENABLED=false` 退回主进程执行。
 
-worker 函数必须是**模块级顶层函数**（可 pickle），且本模块保持轻量——重型依赖
-在函数体内惰性导入，避免子进程 import 本模块时被牵连。
+**边界（2026-12-08 收敛）**：本模块是**通用**进程池，只提供 `run_cpu_task` /
+`reset_cpu_pool`，**不再承载具体业务 worker** —— 上传解析的 worker 已迁至
+`api/upload_worker.py`，避免平台层（core）反向依赖业务包（core→public_kb）。
+
+worker 函数必须是**模块级顶层函数**（可 pickle），并放在**调用方所在包**里
+（而非本模块），重型依赖在函数体内惰性导入，避免子进程 import 时被牵连。
 """
 
 from __future__ import annotations
@@ -77,26 +81,6 @@ def reset_cpu_pool() -> None:
         _pool = None
 
 
-# ── 供提交的顶层 worker（必须模块级，才能被 pickle 到子进程）────────
-
-def parse_file_worker(data: bytes, name: str) -> dict:
-    """在独立进程里解析上传文件，返回**可序列化**的结果。
-
-    只做解析、不碰任何进程内状态（file_store 等由主进程负责落库）。
-    """
-    from public_kb.ingestion.parse_tool import parse_file
-
-    r = parse_file(data, source_name=name)
-    return {
-        "source_name": r.source_name,
-        "source_format": r.source_format,
-        "markdown": r.markdown,
-        "preview": r.preview,
-        "chunk_count": r.chunk_count,
-        "diagnostics": r.diagnostics,
-    }
-
-
 __all__ = [
-    "enabled", "run_cpu_task", "reset_cpu_pool", "parse_file_worker",
+    "enabled", "run_cpu_task", "reset_cpu_pool",
 ]
